@@ -1,0 +1,183 @@
+import { useEffect, useState, type FormEvent } from "react";
+import type { ApiTask, TaskCreateBody, TaskRecurrenceType } from "@renewlet/shared/schemas/tasks";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { FormField, FormFieldRow } from "@/components/ui/form-field";
+import { Switch } from "@/components/ui/switch";
+import { Textarea } from "@/components/ui/textarea";
+import { useI18n } from "@/i18n/I18nProvider";
+import { useSettings } from "@/hooks/use-settings";
+import { useZonedToday } from "@/hooks/use-zoned-today";
+
+interface TaskFormDialogProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  task: ApiTask | null;
+  submitting: boolean;
+  onSubmit: (body: TaskCreateBody) => Promise<void>;
+}
+
+const recurrenceTypes: TaskRecurrenceType[] = ["none", "daily", "weekdays", "weekly", "monthly", "custom-weekly"];
+const weekdays = [1, 2, 3, 4, 5, 6, 7] as const;
+
+export function TaskFormDialog({ open, onOpenChange, task, submitting, onSubmit }: TaskFormDialogProps) {
+  const { t } = useI18n();
+  const settings = useSettings().data;
+  const today = useZonedToday(settings?.timezone ?? "UTC");
+  const [title, setTitle] = useState("");
+  const [notes, setNotes] = useState("");
+  const [enabled, setEnabled] = useState(true);
+  const [startDate, setStartDate] = useState<string>(today);
+  const [endDate, setEndDate] = useState("");
+  const [reminderTime, setReminderTime] = useState("09:00");
+  const [recurrenceType, setRecurrenceType] = useState<TaskRecurrenceType>("none");
+  const [selectedWeekdays, setSelectedWeekdays] = useState<number[]>([]);
+  const [repeatEnabled, setRepeatEnabled] = useState(false);
+  const [repeatInterval, setRepeatInterval] = useState(30);
+
+  useEffect(() => {
+    if (!open) return;
+    setTitle(task?.title ?? "");
+    setNotes(task?.notes ?? "");
+    setEnabled(task?.enabled ?? true);
+    setStartDate(task?.startDate ?? today);
+    setEndDate(task?.endDate ?? "");
+    setReminderTime(task?.reminderTime ?? "09:00");
+    setRecurrenceType(task?.recurrenceType ?? "none");
+    setSelectedWeekdays(task?.recurrenceConfig.weekdays ?? []);
+    setRepeatEnabled(task?.repeatReminderEnabled ?? false);
+    setRepeatInterval(task?.repeatReminderIntervalMinutes ?? 30);
+  }, [open, task, today]);
+
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    await onSubmit({
+      title,
+      notes: notes.trim() ? notes : null,
+      enabled,
+      reminderTime,
+      recurrenceType,
+      recurrenceConfig: { weekdays: recurrenceType === "custom-weekly" ? selectedWeekdays : [] },
+      repeatReminderEnabled: repeatEnabled,
+      repeatReminderIntervalMinutes: repeatInterval,
+      startDate,
+      endDate: endDate || null,
+    });
+  };
+
+  const toggleWeekday = (day: number, checked: boolean) => {
+    setSelectedWeekdays((current) => checked
+      ? [...current, day].sort((a, b) => a - b)
+      : current.filter((value) => value !== day));
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-xl" closeLabel={t("common.close")}>
+        <DialogHeader>
+          <DialogTitle>{task ? t("tasks.editTask") : t("tasks.addTask")}</DialogTitle>
+          <DialogDescription>{t("tasks.formDescription")}</DialogDescription>
+        </DialogHeader>
+        <form className="grid gap-5" onSubmit={(event) => void handleSubmit(event)}>
+          <div className="grid gap-2">
+            <Label htmlFor="task-title">{t("tasks.title")}</Label>
+            <Input id="task-title" value={title} onChange={(event) => setTitle(event.target.value)} maxLength={160} required autoFocus />
+          </div>
+          <div className="grid gap-2">
+            <Label htmlFor="task-notes">{t("tasks.notes")}</Label>
+            <Textarea id="task-notes" value={notes} onChange={(event) => setNotes(event.target.value)} maxLength={5000} />
+          </div>
+          <FormFieldRow alignAt="sm" rowClassName="sm:grid-cols-2">
+            <FormField id="task-start-date" label={t("tasks.startDate")}>
+              {(field) => <Input id={field.id} type="date" value={startDate} onChange={(event) => setStartDate(event.target.value)} required />}
+            </FormField>
+            <FormField id="task-end-date" label={t("tasks.endDate")}>
+              {(field) => <Input id={field.id} type="date" min={startDate} value={endDate} onChange={(event) => setEndDate(event.target.value)} />}
+            </FormField>
+            <FormField id="task-reminder-time" label={t("tasks.reminderTime")}>
+              {(field) => <Input id={field.id} type="time" value={reminderTime} onChange={(event) => setReminderTime(event.target.value)} required />}
+            </FormField>
+            <FormField id="task-recurrence" label={t("tasks.repeat")}>
+              {(field) => (
+                <select
+                  id={field.id}
+                  className="h-10 rounded-md border border-input bg-background px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  value={recurrenceType}
+                  onChange={(event) => setRecurrenceType(event.target.value as TaskRecurrenceType)}
+                >
+                  {recurrenceTypes.map((type) => <option key={type} value={type}>{t(`tasks.recurrence.${type}`)}</option>)}
+                </select>
+              )}
+            </FormField>
+          </FormFieldRow>
+          {recurrenceType === "custom-weekly" ? (
+            <fieldset className="grid gap-2">
+              <legend className="text-sm font-medium">{t("tasks.selectWeekdays")}</legend>
+              <div className="grid grid-cols-4 gap-2 sm:grid-cols-7">
+                {weekdays.map((day) => (
+                  <label key={day} className="flex cursor-pointer items-center justify-center gap-2 rounded-md border border-border px-2 py-2 text-sm">
+                    <input
+                      type="checkbox"
+                      checked={selectedWeekdays.includes(day)}
+                      onChange={(event) => toggleWeekday(day, event.target.checked)}
+                    />
+                    {t(`tasks.weekday.${day}`)}
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+          ) : null}
+          <div className="rounded-lg border border-border bg-muted/30 p-4">
+            <div className="flex items-center justify-between gap-4">
+              <div>
+                <Label htmlFor="task-repeat-reminder">{t("tasks.repeatUntilCompleted")}</Label>
+                <p className="mt-1 text-sm text-muted-foreground">{t("tasks.repeatUntilCompletedDescription")}</p>
+              </div>
+              <Switch id="task-repeat-reminder" checked={repeatEnabled} onCheckedChange={setRepeatEnabled} />
+            </div>
+            {repeatEnabled ? (
+              <div className="mt-4 grid gap-2">
+                <Label htmlFor="task-repeat-interval">{t("tasks.reminderIntervalMinutes")}</Label>
+                <Input
+                  id="task-repeat-interval"
+                  type="number"
+                  min={5}
+                  max={1440}
+                  list="task-repeat-interval-options"
+                  value={repeatInterval}
+                  onChange={(event) => setRepeatInterval(Number(event.target.value))}
+                  required
+                />
+                <datalist id="task-repeat-interval-options">
+                  {[5, 10, 15, 30, 60, 120, 180, 360, 720, 1440].map((value) => <option key={value} value={value} />)}
+                </datalist>
+              </div>
+            ) : null}
+          </div>
+          <div className="flex items-center justify-between rounded-lg border border-border px-4 py-3">
+            <Label htmlFor="task-enabled">{t("tasks.enabled")}</Label>
+            <Switch id="task-enabled" checked={enabled} onCheckedChange={setEnabled} />
+          </div>
+          <p className="text-sm text-muted-foreground">{t("tasks.notificationChannelsHint")}</p>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={submitting}>
+              {t("common.cancel")}
+            </Button>
+            <Button type="submit" disabled={submitting || !title.trim() || recurrenceType === "custom-weekly" && selectedWeekdays.length === 0}>
+              {submitting ? t("common.saving") : t("common.save")}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
