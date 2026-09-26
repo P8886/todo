@@ -104,7 +104,7 @@ function DaySubscriptionsList({ subscriptions, onSelectSubscription, onPrefetchS
       })}
       {tasks.length > 0 ? (
         <section className="grid gap-2" data-testid="calendar-day-task-list">
-          <h3 className="text-sm font-medium text-muted-foreground">{t("tasks.pageTitle")}</h3>
+          <h3 className="text-sm font-medium text-muted-foreground">{t("calendar.taskReminders")}</h3>
           {tasks.map((task) => (
             <TaskListCard
               key={`${task.id}:${task.occurrenceDate}`}
@@ -136,12 +136,12 @@ export function DaySubscriptionsDialog({
   const selectedDayHasTasks = (selectedDaySubs?.tasks?.length ?? 0) > 0;
   const selectedDayTitle = selectedDaySubs
     ? selectedDayHasTasks
-      ? `${selectedDayLabel} · ${t("tasks.pageTitle")}`
+      ? `${selectedDayLabel} · ${t("calendar.taskReminders")}`
       : t("calendar.dayRenewals", { date: selectedDayLabel })
     : t("calendar.dayListFallbackDescription");
   const selectedDayDescription = selectedDaySubs
     ? selectedDayHasTasks
-      ? `${selectedDayLabel} ${t("tasks.pageTitle")}`
+      ? `${selectedDayLabel} ${t("calendar.taskReminders")}`
       : t("calendar.dayListDescription", { date: selectedDayLabel })
     : t("calendar.dayListFallbackDescription");
 

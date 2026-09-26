@@ -6,6 +6,7 @@ import { assertDateOnly } from "@/lib/time/date-only";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { subscriptionQueryKeys } from "@/hooks/subscription-query-cache";
 import type { Subscription } from "@/types/subscription";
+import type { ApiTask } from "@renewlet/shared/schemas/tasks";
 import {
   subscriptionCycleFixture,
   type SubscriptionFixtureOverrides,
@@ -14,6 +15,29 @@ import { SubscriptionCalendar } from "./subscription-calendar";
 
 type SubscriptionBaseFixture = Omit<Subscription, "billingCycle" | "customDays" | "customCycleUnit" | "oneTimeTermCount" | "oneTimeTermUnit">;
 type SubscriptionOverrides = SubscriptionFixtureOverrides<Subscription>;
+const taskMocks = vi.hoisted(() => ({ tasks: [] as ApiTask[] }));
+const calendarTask: ApiTask = {
+  id: "task-1",
+  title: "Doctor appointment",
+  notes: "",
+  enabled: true,
+  timezone: "Asia/Shanghai",
+  reminderTime: "09:00",
+  recurrenceType: "none",
+  recurrenceConfig: { weekdays: [] },
+  repeatReminderEnabled: false,
+  repeatReminderIntervalMinutes: 30,
+  startDate: "2026-05-14",
+  endDate: null,
+  createdAt: "2026-05-01T00:00:00Z",
+  updatedAt: "2026-05-01T00:00:00Z",
+};
+
+vi.mock("@/hooks/use-tasks", () => ({
+  useTasks: () => ({ data: taskMocks.tasks }),
+  useTaskCompletions: () => ({ data: [] }),
+  useUpdateTask: () => ({ mutateAsync: vi.fn(), isPending: false }),
+}));
 
 vi.mock("@/contexts/CustomConfigContext", () => ({
   useCustomConfigState: () => ({
@@ -136,6 +160,7 @@ function mockMobileCalendar(matches = true) {
 
 describe("SubscriptionCalendar dialogs", () => {
   afterEach(() => {
+    taskMocks.tasks = [];
     vi.useRealTimers();
     Reflect.deleteProperty(window, "matchMedia");
   });
@@ -362,5 +387,46 @@ describe("SubscriptionCalendar dialogs", () => {
     expect(screen.getByRole("dialog", { name: /Aws/ })).toHaveAccessibleDescription(
       "查看 Aws 的价格、周期、日期、标签、网站和备注。",
     );
+  });
+
+  it("separates renewal and task events into calendar tabs", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-05-14T12:00:00Z"));
+    taskMocks.tasks = [calendarTask];
+
+    renderCalendar([subscription({ name: "Aws" })]);
+
+    expect(screen.getByRole("tab", { name: "续费/到期" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("button", { name: "Aws" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Doctor appointment 09:00" })).not.toBeInTheDocument();
+
+    fireEvent.mouseDown(screen.getByRole("tab", { name: "提醒" }), { button: 0 });
+
+    expect(screen.getByRole("tab", { name: "提醒" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.queryByRole("button", { name: "Aws" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Doctor appointment 09:00" })).toBeInTheDocument();
+    expect(screen.queryByText("预计支出")).not.toBeInTheDocument();
+
+    fireEvent.mouseDown(screen.getByRole("tab", { name: "续费/到期" }), { button: 0 });
+    expect(screen.getByRole("button", { name: "Aws" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Doctor appointment 09:00" })).not.toBeInTheDocument();
+  });
+
+  it("shows only task entries in the mobile reminder agenda and day drawer", () => {
+    mockMobileCalendar();
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-05-14T12:00:00Z"));
+    taskMocks.tasks = [calendarTask];
+
+    renderCalendar([subscription({ name: "Aws" })]);
+    fireEvent.mouseDown(screen.getByRole("tab", { name: "提醒" }), { button: 0 });
+
+    expect(screen.queryByTestId("calendar-mobile-agenda")).not.toBeInTheDocument();
+    expect(screen.getByTestId("calendar-mobile-task-agenda")).toHaveTextContent("Doctor appointment");
+    expect(screen.queryByText("Aws")).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "5月14日 1 个事件" }));
+    expect(screen.getByRole("dialog", { name: "5月14日 · 提醒" })).toHaveTextContent("Doctor appointment");
+    expect(screen.queryByText("Aws")).not.toBeInTheDocument();
   });
 });

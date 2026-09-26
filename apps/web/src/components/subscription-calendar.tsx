@@ -13,6 +13,7 @@ import type { ApiTask, ApiTaskCompletion, ApiTaskOccurrence, TaskCreateBody } fr
 import { isTaskOccurrenceOnDate } from '@renewlet/shared/tasks';
 import type { Subscription, SubscriptionCollectionItem } from '@/types/subscription';
 import { Button } from '@/components/ui/button';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { ChevronLeft, ChevronRight, CalendarDays } from 'lucide-react';
 import { TaskFormDialog } from '@/components/task-form-dialog';
 import { TaskListCard } from '@/components/task-list-card';
@@ -100,6 +101,7 @@ export const SubscriptionCalendar = ({
   } = useSubscriptionDetailDialog(subscriptions);
   const [dayListOpen, setDayListOpen] = useState(false);
   const [selectedDaySubs, setSelectedDaySubs] = useState<CalendarDaySubscriptions | null>(null);
+  const [calendarView, setCalendarView] = useState<'renewals' | 'tasks'>('renewals');
   const [taskDialogOpen, setTaskDialogOpen] = useState(false);
   const [editingTask, setEditingTask] = useState<ApiTask | null>(null);
   const [yearPickerOpen, setYearPickerOpen] = useState(false);
@@ -431,16 +433,12 @@ export const SubscriptionCalendar = ({
           </div>
         </div>
 
-        <div className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-muted-foreground" role="group" aria-label={t("calendar.title")}>
-          <span className="inline-flex items-center gap-1.5">
-            <span className="h-2 w-2 rounded-full bg-primary" aria-hidden="true" />
-            {t("calendar.monthlyRenewals")}
-          </span>
-          <span className="inline-flex items-center gap-1.5">
-            <span className="h-2 w-2 rounded-full bg-amber-500" aria-hidden="true" />
-            {t("tasks.pageTitle")}
-          </span>
-        </div>
+        <Tabs value={calendarView} onValueChange={(value) => setCalendarView(value === 'tasks' ? 'tasks' : 'renewals')}>
+          <TabsList className="mb-4 grid w-full grid-cols-2 sm:w-auto">
+            <TabsTrigger value="renewals">{t("calendar.monthlyRenewals")}</TabsTrigger>
+            <TabsTrigger value="tasks">{t("calendar.taskReminders")}</TabsTrigger>
+          </TabsList>
+          <TabsContent value={calendarView} className="mt-0">
 
         {/* 星期标题 */}
         <div className="mb-2 grid grid-cols-7">
@@ -460,8 +458,8 @@ export const SubscriptionCalendar = ({
             <div className="grid min-w-0 grid-cols-7 gap-1">
               {calendarDays.map((day) => {
                 const dateKey = format(day, 'yyyy-MM-dd');
-                const daySubs = subscriptionsByDate.get(dateKey) || [];
-                const dayTasks = taskOccurrencesByDate.get(dateKey) ?? [];
+                const daySubs = calendarView === 'renewals' ? subscriptionsByDate.get(dateKey) || [] : [];
+                const dayTasks = calendarView === 'tasks' ? taskOccurrencesByDate.get(dateKey) ?? [] : [];
                 const isCurrentMonth = isSameMonth(day, currentMonth);
                 const isDayToday = isToday(day);
                 const dayLabel = formatDateTime(day, { month: "short", day: "numeric" });
@@ -480,8 +478,7 @@ export const SubscriptionCalendar = ({
                       {format(day, 'd')}
                     </span>
                     <span className="flex h-4 items-center justify-center gap-1">
-                      {daySubs.length > 0 ? <span className="h-1.5 w-1.5 rounded-full bg-primary" aria-hidden="true" /> : null}
-                      {dayTasks.length > 0 ? <span className="h-1.5 w-1.5 rounded-full bg-amber-500" aria-hidden="true" /> : null}
+                      {hasEvents ? <span className={cn("h-1.5 w-1.5 rounded-full", calendarView === 'renewals' ? "bg-primary" : "bg-amber-500")} aria-hidden="true" /> : null}
                     </span>
                   </>
                 );
@@ -517,6 +514,7 @@ export const SubscriptionCalendar = ({
               })}
             </div>
 
+            {calendarView === 'renewals' ? (
             <div className="mt-5 min-w-0 max-w-full border-t border-border pt-4" data-testid="calendar-mobile-agenda">
               <div className="mb-3 flex min-w-0 items-center justify-between gap-3">
                 <h4 className="min-w-0 truncate text-sm font-semibold text-foreground">{t("calendar.mobileAgendaTitle")}</h4>
@@ -579,13 +577,13 @@ export const SubscriptionCalendar = ({
                 </div>
               )}
             </div>
-
-            {monthlyTaskAgendaGroups.length > 0 ? (
+            ) : (
               <div className="mt-5 min-w-0 max-w-full border-t border-border pt-4" data-testid="calendar-mobile-task-agenda">
                 <div className="mb-3 flex min-w-0 items-center justify-between gap-3">
-                  <h4 className="min-w-0 truncate text-sm font-semibold text-foreground">{t("tasks.pageTitle")}</h4>
+                  <h4 className="min-w-0 truncate text-sm font-semibold text-foreground">{t("calendar.taskReminders")}</h4>
                   <span className="shrink-0 text-xs text-muted-foreground">{monthlySummary.taskOccurrencesCount}</span>
                 </div>
+                {monthlyTaskAgendaGroups.length > 0 ? (
                 <div className="grid min-w-0 max-w-full grid-cols-1 gap-4">
                   {monthlyTaskAgendaGroups.map((group) => (
                     <section key={group.dateKey} className="grid min-w-0 max-w-full grid-cols-1 gap-2">
@@ -608,16 +606,22 @@ export const SubscriptionCalendar = ({
                     </section>
                   ))}
                 </div>
+                ) : (
+                  <div className="flex min-h-32 flex-col items-center justify-center rounded-lg border border-dashed border-border bg-secondary/30 px-4 text-center">
+                    <CalendarDays className="mb-3 h-6 w-6 text-muted-foreground" />
+                    <p className="text-sm text-muted-foreground">{t("calendar.mobileTaskAgendaEmpty")}</p>
+                  </div>
+                )}
               </div>
-            ) : null}
+            )}
           </>
         ) : (
           /* 日历网格 */
           <div className="grid grid-cols-7 gap-px overflow-hidden rounded-lg bg-border/50">
             {calendarDays.map((day) => {
               const dateKey = format(day, 'yyyy-MM-dd');
-              const daySubs = subscriptionsByDate.get(dateKey) || [];
-              const dayTasks = taskOccurrencesByDate.get(dateKey) ?? [];
+              const daySubs = calendarView === 'renewals' ? subscriptionsByDate.get(dateKey) || [] : [];
+              const dayTasks = calendarView === 'tasks' ? taskOccurrencesByDate.get(dateKey) ?? [] : [];
               const isCurrentMonth = isSameMonth(day, currentMonth);
               const isDayToday = isToday(day);
 
@@ -708,27 +712,32 @@ export const SubscriptionCalendar = ({
 
         {/* 月度汇总 */}
         <div className="mt-4 border-t border-border pt-4">
-          <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
+          {calendarView === 'renewals' ? (
+          <div className="grid grid-cols-2 gap-4">
             <div className="text-sm">
               <span className="text-muted-foreground">{t("calendar.monthlyRenewals")}</span>
               <p className="font-semibold text-foreground mt-1">
                 {t("calendar.renewalCount", { count: monthlySummary.renewalsCount })}
               </p>
             </div>
-            <div className="text-sm">
-              <span className="text-muted-foreground">{t("tasks.pageTitle")}</span>
-              <p className="font-semibold text-foreground mt-1">
-                {t("calendar.renewalCount", { count: monthlySummary.taskOccurrencesCount })}
-              </p>
-            </div>
-            <div className="text-sm sm:text-right">
+            <div className="text-sm text-right">
               <span className="text-muted-foreground">{t("calendar.estimatedSpend")}</span>
               <p className="font-semibold text-foreground mt-1">
                 {formatCurrency(monthlySummary.estimatedSpending, defaultCurrency)}
               </p>
             </div>
           </div>
+          ) : (
+            <div className="text-sm">
+              <span className="text-muted-foreground">{t("calendar.taskReminders")}</span>
+              <p className="font-semibold text-foreground mt-1">
+                {t("calendar.renewalCount", { count: monthlySummary.taskOccurrencesCount })}
+              </p>
+            </div>
+          )}
         </div>
+          </TabsContent>
+        </Tabs>
       </div>
 
 
