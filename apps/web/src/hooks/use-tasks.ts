@@ -14,7 +14,15 @@ export function useTasks() {
 }
 
 export function useTodayTasks() {
-  return useQuery({ queryKey: taskQueryKeys.today, queryFn: ({ signal }) => taskService.today(signal) });
+  return useQuery({
+    queryKey: taskQueryKeys.today,
+    queryFn: ({ signal }) => taskService.today(signal),
+    // Quarter-hour boundaries cover local midnight across task timezones, including
+    // an empty list whose first occurrence starts tomorrow. Focus also refetches.
+    refetchInterval: () => 900_000 - Date.now() % 900_000 + 50,
+    refetchOnMount: "always",
+    refetchOnWindowFocus: "always",
+  });
 }
 
 export function useTaskCompletions() {

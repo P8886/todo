@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { taskBackupSchema } from "./tasks";
 import { persistedSettingsBackupSchema, type PersistedSettingsBackup } from "./settings";
 import { SUPPORTED_LOCALES } from "../i18n-config";
 import { customConfigSchema } from "./custom-config";
@@ -46,6 +47,7 @@ export type ImportSubscription = z.infer<typeof importSubscriptionSchema>;
 
 export const importPayloadSchema = z.object({
   source: importSourceSchema,
+  taskBackup: taskBackupSchema.optional(),
   // 导入 payload 是前端、Go route 与 Worker apply 共享契约；上限保护预览解析和冲突查询，不代表一次写库上限。
   subscriptions: z.array(importSubscriptionSchema).max(IMPORT_PREVIEW_SUBSCRIPTION_LIMIT, "IMPORT_TOO_LARGE"),
   settings: persistedSettingsBackupSchema.optional(),
@@ -177,6 +179,7 @@ export const renewletExportV1Schema = z.object({
   data: z.object({
     // Export v1 保存 API 订阅形状而不是 UI 草稿形状，保证 Docker 与 Cloudflare 导出的数据可以互导。
     subscriptions: z.array(renewletExportSubscriptionSchema),
+    taskBackup: taskBackupSchema.optional(),
     settings: renewletExportSettingsV1Schema.optional(),
     customConfig: customConfigSchema.optional(),
     // 历史汇率快照是 data.json 的恢复事实源；manifest 只做审计，不能承载报表口径。

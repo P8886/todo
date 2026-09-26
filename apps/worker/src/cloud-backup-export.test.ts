@@ -4,6 +4,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { buildCloudBackupExportZip } from "./cloud-backup-export";
 import type { AssetRow, Env } from "./types";
 
+const taskMocks = vi.hoisted(() => ({ readTaskBackup: vi.fn() }));
+vi.mock("./task-backup", () => ({ readTaskBackup: taskMocks.readTaskBackup }));
+
 const dbMocks = vi.hoisted(() => ({
   getAsset: vi.fn(),
   getCustomConfig: vi.fn(),
@@ -29,6 +32,7 @@ vi.mock("./exchange-rate-snapshots", () => ({
 
 describe("Cloudflare cloud backup export ZIP", () => {
   beforeEach(() => {
+    taskMocks.readTaskBackup.mockReset().mockResolvedValue({ tasks: [], completions: [] });
     dbMocks.getAsset.mockReset().mockResolvedValue(null);
     dbMocks.getCustomConfig.mockReset().mockResolvedValue({ categories: [], statuses: [], paymentMethods: [], currencies: [] });
     dbMocks.getSettings.mockReset().mockResolvedValue(createDefaultAppSettings());
@@ -168,6 +172,12 @@ describe("Cloudflare cloud backup export ZIP", () => {
     expect(reads).toEqual(["asset_one.svg", "asset_two.svg"]);
     expect(maxActiveReads).toBe(1);
   });
+
+  it("includes task definitions and completions in the cloud ZIP", async () => {
+    taskMocks.readTaskBackup.mockResolvedValue(taskBackup);
+    const { content } = await buildCloudBackupExportZip(envWithR2({}), "usr_cloud");
+    expect(readStoredZipJson(content, "data.json").data.taskBackup).toEqual(taskBackup);
+  });
 });
 
 function envWithR2(objects: Record<string, string>, beforeGet?: (key: string) => Promise<void>): Env {
@@ -265,3 +275,12 @@ function readStoredZipText(content: Uint8Array, name: string): string {
   }
   throw new Error(`missing ZIP entry ${name}`);
 }
+
+const taskBackup = {
+  tasks: [{ id: "task-1", title: "Report", enabled: true, timezone: "Asia/Shanghai", reminderTime: "09:00",
+    recurrenceType: "daily" as const, recurrenceConfig: { weekdays: [] }, repeatReminderEnabled: false,
+    repeatReminderIntervalMinutes: 30, startDate: "2026-01-01", endDate: null,
+    createdAt: "2026-01-01T00:00:00Z", updatedAt: "2026-01-01T00:00:00Z" }],
+  completions: [{ id: "done-1", taskId: "task-1", title: "Report", occurrenceDate: "2026-01-01",
+    completedAt: "2026-01-01T01:00:00Z", createdAt: "2026-01-01T01:00:00Z" }],
+};

@@ -147,14 +147,15 @@ export function useImportPreviewApply({ onApplied }: UseImportPreviewApplyOption
         invalidateSubscriptionCollections(queryClient),
         queryClient.invalidateQueries({ queryKey: SETTINGS_QUERY_KEY }),
         queryClient.invalidateQueries({ queryKey: ["custom-config"] }),
+        ...(payload.taskBackup ? [queryClient.invalidateQueries({ queryKey: ["tasks"] })] : []),
         ...assetInvalidations,
         ...iconAssetInvalidations,
       ]);
-      toast.success(t("import.successResult", {
+      toast.success(payload.taskBackup && result.summary.total === 0 ? t("tasks.backupRestored") : t("import.successResult", {
           creates: result.summary.creates,
           replaces: result.summary.replaces,
           skips: result.summary.skips,
-        }));
+        }), payload.taskBackup && result.summary.total > 0 ? { description: t("tasks.backupRestored") } : undefined);
       onApplied();
     } catch (err) {
       const message = err instanceof ImportAssetUploadError

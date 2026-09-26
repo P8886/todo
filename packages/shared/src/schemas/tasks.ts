@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { apiSuccessResponseSchema } from "./api";
 import { okResponseSchema } from "./common";
-import { isValidDateOnly, isValidLocalTime } from "../runtime";
+import { isValidDateOnly, isValidLocalTime, isValidTimeZone } from "../runtime";
 
 export const TASK_RECURRENCE_TYPES = ["none", "daily", "weekdays", "weekly", "monthly", "custom-weekly"] as const;
 export const TASK_REPEAT_REMINDER_MIN_MINUTES = 1;
@@ -81,6 +81,40 @@ export const apiTaskCompletionSchema = z.object({
   completedAt: z.string(),
   createdAt: z.string(),
 }).strict();
+
+const backupTaskSchema = apiTaskSchema.extend({
+  id: z.string().min(1).max(256),
+  title: taskWriteShape.title,
+  notes: z.string().max(5_000).optional(),
+  timezone: z.string().max(128).refine(isValidTimeZone, "Invalid timezone"),
+  createdAt: z.iso.datetime({ offset: true }),
+  updatedAt: z.iso.datetime({ offset: true }),
+}).refine(taskDatesAreValid, "Invalid task dates")
+  .refine(taskRecurrenceConfigIsValid, "Invalid task recurrence");
+
+/** Optional in legacy exports; when present, both arrays form one recoverable snapshot. */
+export const taskBackupSchema = z.object({
+  tasks: z.array(backupTaskSchema),
+  completions: z.array(apiTaskCompletionSchema.extend({
+    completedAt: z.iso.datetime({ offset: true }),
+    createdAt: z.iso.datetime({ offset: true }),
+  })),
+}).strict().superRefine((backup, context) => {
+  const ids = new Set<string>();
+  for (const task of backup.tasks) {
+    if (ids.has(task.id)) context.addIssue({ code: "custom", message: "Duplicate task id" });
+    ids.add(task.id);
+  }
+  const occurrences = new Set<string>();
+  for (const completion of backup.completions) {
+    const key = JSON.stringify([completion.taskId, completion.occurrenceDate]);
+    if (!ids.has(completion.taskId) || occurrences.has(key)) {
+      context.addIssue({ code: "custom", message: "Invalid task completion reference" });
+    }
+    occurrences.add(key);
+  }
+});
+export type TaskBackup = z.infer<typeof taskBackupSchema>;
 
 export const taskPayloadSchema = z.object({ task: apiTaskSchema }).strict();
 export const tasksPayloadSchema = z.object({ tasks: z.array(apiTaskSchema) }).strict();

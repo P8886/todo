@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { taskImportStatements } from "./task-backup";
 import {
   importApplyPayloadSchema,
   importApplyRequestSchema,
@@ -45,6 +46,9 @@ async function previewImportRequest(request: Request, env: Env, metrics: { bodyB
   assertPreviewPayloadSize(body.payload.subscriptions.length, locale);
   assertValidSkipIndexes(body.skipIndexes, body.payload.subscriptions.length, locale);
   assertExchangeRateSnapshotSource(body.payload, locale);
+  if (body.payload.taskBackup && body.payload.source !== "renewlet") {
+    throw new HttpError(400, serverText(locale, "import.invalid"), "IMPORT_TASK_SOURCE_INVALID");
+  }
   const existing = await listSubscriptions(env, auth.user.id);
   return successJson(importPreviewPayloadSchema.parse(publicPreview(buildPreview(body.payload, body.conflictMode, existing, body.skipIndexes))));
 }
@@ -67,6 +71,9 @@ async function applyImportRequest(request: Request, env: Env, metrics: { bodyByt
   // 导入只在当前登录用户范围内查重；payload 里的来源用户仅用于 extra.import 幂等键，不能变成 owner。
   assertValidSkipIndexes(body.skipIndexes, body.payload.subscriptions.length, locale);
   assertExchangeRateSnapshotSource(body.payload, locale);
+  if (body.payload.taskBackup && body.payload.source !== "renewlet") {
+    throw new HttpError(400, serverText(locale, "import.invalid"), "IMPORT_TASK_SOURCE_INVALID");
+  }
   const existing = await listSubscriptions(env, auth.user.id);
   const preview = buildPreview(body.payload, body.conflictMode, existing, body.skipIndexes);
   if (preview.summary.errors > 0) {
@@ -150,6 +157,9 @@ async function applyImportRequest(request: Request, env: Env, metrics: { bodyByt
     statements.push(exchangeRateSnapshotUpsertStatement(env, auth.user.id, snapshot, timestamp));
   }
 
+  if (body.payload.taskBackup) {
+    statements.push(...await taskImportStatements(env, auth.user.id, body.payload.taskBackup, body.conflictMode));
+  }
   if (statements.length > 0) {
     // D1 batch 在同一事务里执行；导入要么整体写入，要么让调用方看到明确失败。
     await env.DB.batch(statements);

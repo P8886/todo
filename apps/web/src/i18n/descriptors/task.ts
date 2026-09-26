@@ -1,6 +1,7 @@
 import { msg } from "@lingui/core/macro";
 
 export const messages = [
+  msg({ id: "tasks.backupRestored", message: "待办及完成记录已按所选冲突规则恢复。" }),
   msg({ id: "tasks.pageTitle", message: "待办列表" }),
   msg({ id: "tasks.pageDescription", message: "按本地日期管理任务，并在完成前按设置持续提醒。" }),
   msg({ id: "tasks.addTask", message: "添加待办" }),

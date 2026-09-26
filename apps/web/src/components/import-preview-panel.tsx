@@ -139,6 +139,13 @@ export function ImportPreviewPanel({
           </FormFieldRow>
         </div>
       ) : null}
+      {prepared.payload.taskBackup ? (
+        <div className="rounded-lg border border-border p-3 text-sm">
+          <p>{t("tasks.pageTitle")}: {prepared.payload.taskBackup.tasks.length}</p>
+          <p>{t("tasks.viewCompletionHistory")}: {prepared.payload.taskBackup.completions.length}</p>
+          <p className="mt-1 text-muted-foreground">{t("import.conflictMode")}: {t(conflictMode === "skip" ? "import.conflictSkip" : "import.conflictReplace")}</p>
+        </div>
+      ) : null}
       {prepared.payload.source === "wallos" ? <ImportWallosSourceGuide /> : null}
       <ImportPreviewList
         prepared={prepared}

@@ -367,3 +367,8 @@ msgstr "30 分钟后"
 #: src/i18n/descriptors/task.ts:74
 msgid "tasks.timePreset.tomorrowSameTime"
 msgstr "明天此时"
+
+#. js-lingui-explicit-id
+#: src/i18n/descriptors/task.ts:4
+msgid "tasks.backupRestored"
+msgstr "待办及完成记录已按所选冲突规则恢复。"

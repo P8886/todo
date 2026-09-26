@@ -42,6 +42,7 @@ type importApplyRequest struct {
 }
 
 type importPayload struct {
+	TaskBackup            *taskBackup               `json:"taskBackup,omitempty"`
 	Source                string                    `json:"source"`
 	Subscriptions         []importSubscription      `json:"subscriptions"`
 	Settings              json.RawMessage           `json:"settings,omitempty"`
@@ -220,6 +221,12 @@ func validateImportPayload(payload importPayload, conflictMode string, skipIndex
 	if len(payload.Subscriptions) > maxSubscriptions {
 		return errors.New("IMPORT_TOO_MANY_SUBSCRIPTIONS")
 	}
+	if payload.TaskBackup != nil && payload.Source != "renewlet" {
+		return errors.New("IMPORT_TASK_SOURCE_INVALID")
+	}
+	if err := validateTaskBackup(payload.TaskBackup); err != nil {
+		return err
+	}
 	if len(payload.ExchangeRateSnapshots) > maxExchangeRateSnapshotsPerUser {
 		return errors.New("IMPORT_TOO_MANY_EXCHANGE_RATE_SNAPSHOTS")
 	}
@@ -380,6 +387,9 @@ func applyImportPayload(app core.App, user *core.Record, payload importPayload, 
 			}
 		}
 		if err := applyImportedCustomConfig(txApp, user, payload.CustomConfig); err != nil {
+			return err
+		}
+		if err := applyImportedTasks(txApp, user.Id, payload.TaskBackup, conflictMode); err != nil {
 			return err
 		}
 		if err := applyImportedExchangeRateSnapshots(txApp, user, payload.ExchangeRateSnapshots); err != nil {

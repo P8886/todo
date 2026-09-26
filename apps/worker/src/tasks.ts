@@ -117,7 +117,6 @@ export async function readTaskCompletions(request: Request, env: Env): Promise<R
     JOIN tasks ON tasks.id = task_completions.task_id
     WHERE task_completions.user_id = ? AND tasks.user_id = ?
     ORDER BY task_completions.occurrence_date DESC, task_completions.completed_at DESC
-    LIMIT 500
   `).bind(auth.user.id, auth.user.id).all<TaskCompletionRow & { task_title: string }>();
   return successJson(taskCompletionsPayloadSchema.parse({
     completions: result.results.map((row) => completionResponse(row, row.task_title)),

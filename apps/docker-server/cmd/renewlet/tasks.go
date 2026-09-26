@@ -90,7 +90,7 @@ type taskCompletionAPI struct {
 }
 
 func handleTasksList(app core.App, e *core.RequestEvent) error {
-	records, err := app.FindRecordsByFilter("tasks", "user = {:user}", "-created,-id", 500, 0, dbx.Params{"user": e.Auth.Id})
+	records, err := app.FindRecordsByFilter("tasks", "user = {:user}", "-created,-id", 0, 0, dbx.Params{"user": e.Auth.Id})
 	if err != nil {
 		return e.InternalServerError(serverText(requestLocale(e.Request), "common.internalError"), err)
 	}
@@ -166,7 +166,7 @@ func handleTaskDelete(app core.App, e *core.RequestEvent) error {
 }
 
 func handleTodayTasks(app core.App, e *core.RequestEvent) error {
-	records, err := app.FindRecordsByFilter("tasks", "user = {:user} && enabled = true", "reminderTime,created,id", 500, 0, dbx.Params{"user": e.Auth.Id})
+	records, err := app.FindRecordsByFilter("tasks", "user = {:user} && enabled = true", "reminderTime,created,id", 0, 0, dbx.Params{"user": e.Auth.Id})
 	if err != nil {
 		return e.InternalServerError(serverText(requestLocale(e.Request), "common.internalError"), err)
 	}
@@ -192,7 +192,7 @@ func handleTodayTasks(app core.App, e *core.RequestEvent) error {
 }
 
 func handleTaskCompletions(app core.App, e *core.RequestEvent) error {
-	records, err := app.FindRecordsByFilter("task_completions", "user = {:user}", "-occurrenceDate,-completedAt", 500, 0, dbx.Params{"user": e.Auth.Id})
+	records, err := app.FindRecordsByFilter("task_completions", "user = {:user}", "-occurrenceDate,-completedAt", 0, 0, dbx.Params{"user": e.Auth.Id})
 	if err != nil {
 		return e.InternalServerError(serverText(requestLocale(e.Request), "common.internalError"), err)
 	}

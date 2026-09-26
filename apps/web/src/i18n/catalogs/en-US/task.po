@@ -367,3 +367,8 @@ msgstr "In 30 minutes"
 #: src/i18n/descriptors/task.ts:74
 msgid "tasks.timePreset.tomorrowSameTime"
 msgstr "Tomorrow at this time"
+
+#. js-lingui-explicit-id
+#: src/i18n/descriptors/task.ts:4
+msgid "tasks.backupRestored"
+msgstr "Tasks and completion history restored using the selected conflict rule."

@@ -4,11 +4,16 @@ import { resolve } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createDefaultAppSettings } from "@renewlet/shared/settings-defaults";
 import type { Env, TaskRow } from "./types";
-import { getTask, toApiTask } from "./tasks";
+import { applyImport } from "./import-export";
+import { taskBackupSchema } from "@renewlet/shared/schemas/tasks";
+import { readTaskBackup, taskImportStatements, importedTaskId } from "./task-backup";
+import { getTask, toApiTask, readTaskCompletions } from "./tasks";
 import { runScheduledTaskNotifications } from "./task-notifications";
 
 const channelMocks = vi.hoisted(() => ({ sendChannels: vi.fn() }));
 vi.mock("./notification-channel-send", () => ({ sendChannels: channelMocks.sendChannels }));
+
+vi.mock("./auth", () => ({ requireAuth: async () => ({ user: { id: "user-a" } }) }));
 
 const databases: DatabaseSync[] = [];
 afterEach(() => {
@@ -35,6 +40,7 @@ function envForDatabase(database: DatabaseSync): Env {
       all: async () => ({ success: true, results: database.prepare(sql).all(...params), meta: {} }),
       first: async () => database.prepare(sql).get(...params) ?? null,
       run: async () => {
+        if (/^\s*SELECT/i.test(sql)) return { success: true, results: database.prepare(sql).all(...params), meta: {} };
         const result = database.prepare(sql).run(...params);
         return { success: true, results: [], meta: { changes: Number(result.changes) } };
       },
@@ -208,4 +214,80 @@ describe("Cloudflare task storage", () => {
     expect(database.prepare("SELECT COUNT(*) AS count FROM notification_jobs").get()?.["count"]).toBe(0);
     expect(channelMocks.sendChannels).not.toHaveBeenCalled();
   });
+});
+
+
+describe("task backup restore", () => {
+  it("restores more than 500 completions, supports skip/replace and isolates owners", async () => {
+    const database = migratedDatabase();
+    const env = envForDatabase(database);
+    insertUser(database, "user-a");
+    insertUser(database, "user-b");
+    insertTask(database, "task-a", "user-a");
+    insertTask(database, "unrelated", "user-b");
+    const insert = database.prepare(`INSERT INTO task_completions
+      (id, task_id, user_id, occurrence_date, completed_at, created_at) VALUES (?, 'task-a', 'user-a', ?, ?, ?)`);
+    for (let i = 0; i < 501; i++) {
+      const date = new Date(Date.UTC(2025, 0, 1 + i)).toISOString();
+      insert.run(`done-${i}`, date.slice(0, 10), date, date);
+    }
+    const backup = await readTaskBackup(env, "user-a");
+    expect(backup.completions).toHaveLength(501);
+    const response = await readTaskCompletions(new Request("https://test/api/app/tasks/completions"), env);
+    expect((await response.json() as { data: { completions: unknown[] } }).data.completions).toHaveLength(501);
+    await env.DB.batch(await taskImportStatements(env, "user-b", backup, "skip"));
+    expect((await readTaskBackup(env, "user-b")).completions).toHaveLength(501);
+    const id = await importedTaskId("user-b", "task-a");
+    database.prepare("UPDATE tasks SET title = 'Local edit' WHERE id = ?").run(id);
+    expect(await taskImportStatements(env, "user-b", backup, "skip")).toEqual([]);
+    expect((await getTask(env, "user-b", id))?.title).toBe("Local edit");
+    await env.DB.batch(await taskImportStatements(env, "user-b", { ...backup, completions: [] }, "replace"));
+    const restored = await readTaskBackup(env, "user-b");
+    expect(restored.tasks).toHaveLength(2);
+    expect(restored.completions).toHaveLength(0);
+    expect((await getTask(env, "user-b", id))?.title).toBe("Submit report");
+    expect((await readTaskBackup(env, "user-a")).completions).toHaveLength(501);
+    await env.DB.batch(await taskImportStatements(env, "user-a", { ...backup, completions: [] }, "replace"));
+    expect((await readTaskBackup(env, "user-a")).tasks).toHaveLength(1);
+    expect((await readTaskBackup(env, "user-a")).completions).toHaveLength(0);
+  });
+
+  it("rejects duplicate or orphan completions and invalid task schedules", async () => {
+    const database = migratedDatabase();
+    insertUser(database, "user-a");
+    insertTask(database, "task-a", "user-a");
+    const backup = await readTaskBackup(envForDatabase(database), "user-a");
+    const completion = { id: "done", taskId: "task-a", title: "Report", occurrenceDate: "2026-09-16", completedAt: "2026-09-16T00:00:00Z", createdAt: "2026-09-16T00:00:00Z" };
+    expect(taskBackupSchema.safeParse({ ...backup, completions: [completion, completion] }).success).toBe(false);
+    expect(taskBackupSchema.safeParse({ tasks: [], completions: [completion] }).success).toBe(false);
+    expect(taskBackupSchema.safeParse({ ...backup, tasks: [{ ...backup.tasks[0], timezone: "Invalid/Zone" }] }).success).toBe(false);
+  });
+});
+
+it("rolls back task replacement when completion restoration fails", async () => {
+  const database = migratedDatabase();
+  const env = envForDatabase(database);
+  insertUser(database, "user-a");
+  insertTask(database, "task-a", "user-a");
+  const backup = await readTaskBackup(env, "user-a");
+  backup.tasks[0]!.title = "Backup title";
+  backup.completions.push({ id: "done", taskId: "task-a", title: "Backup title", occurrenceDate: "2026-09-16",
+    completedAt: "2026-09-16T00:00:00Z", createdAt: "2026-09-16T00:00:00Z" });
+  database.exec("CREATE TRIGGER fail_restore BEFORE INSERT ON task_completions BEGIN SELECT RAISE(ABORT, 'test failure'); END");
+  const statements = await taskImportStatements(env, "user-a", backup, "replace");
+  await expect(env.DB.batch(statements)).rejects.toThrow("test failure");
+  expect((await getTask(env, "user-a", "task-a"))?.title).toBe("Submit report");
+});
+
+it("accepts the task snapshot through the import API", async () => {
+  const database = migratedDatabase();
+  const env = envForDatabase(database);
+  insertUser(database, "user-a");
+  insertTask(database, "task-a", "user-a");
+  const backup = await readTaskBackup(env, "user-a");
+  backup.tasks[0]!.title = "Restored through API";
+  const request = new Request("https://test/api/app/import/apply", { method: "POST", headers: { "content-type": "application/json" },
+    body: JSON.stringify({ payload: { source: "renewlet", subscriptions: [], taskBackup: backup }, conflictMode: "replace" }) });
+  expect((await applyImport(request, env)).status).toBe(200);
+  expect((await getTask(env, "user-a", "task-a"))?.title).toBe("Restored through API");
 });

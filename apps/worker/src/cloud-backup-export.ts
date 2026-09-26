@@ -1,3 +1,4 @@
+import { readTaskBackup } from "./task-backup";
 import { customConfigSchema } from "@renewlet/shared/schemas/custom-config";
 import {
   CLOUD_BACKUP_MAX_SNAPSHOT_BYTES,
@@ -104,6 +105,7 @@ export async function buildCloudBackupExportZip(env: Env, userId: string): Promi
     exportedAt: exportedAt.toISOString(),
     data: {
       subscriptions: exportSubscriptions,
+      taskBackup: await readTaskBackup(env, userId),
       settings: toRenewletExportSettingsV1(sanitizeSettingsForCloudBackup(await getSettings(env, userId))),
       customConfig,
       exchangeRateSnapshots: await listExchangeRateSnapshots(env, userId),

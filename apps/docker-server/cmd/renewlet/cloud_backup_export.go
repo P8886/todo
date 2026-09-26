@@ -170,6 +170,11 @@ func buildCloudBackupExportBundle(app core.App, user *core.Record, exportedAt ti
 	data := map[string]interface{}{
 		"subscriptions": subscriptions,
 	}
+	taskData, err := readTaskBackup(app, user.Id)
+	if err != nil {
+		return cloudBackupExportBundle{}, err
+	}
+	data["taskBackup"] = taskData
 	// 云快照只导出可恢复的产品资料；账号安全主密钥和 session/MFA/passkey/recovery/ticket 都必须由用户重新建立。
 	if settings, ok, err := cloudBackupExportSettings(app, user); err != nil {
 		return cloudBackupExportBundle{}, err

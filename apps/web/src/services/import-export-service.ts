@@ -61,6 +61,7 @@ export const importExportService = {
       const chunk = chunks[index] ?? [];
       const chunkPayload: ImportPayload = {
         source: payload.source,
+        ...(index === chunks.length - 1 && payload.taskBackup ? { taskBackup: payload.taskBackup } : {}),
         subscriptions: chunk,
         ...(index === chunks.length - 1 && payload.settings ? { settings: payload.settings } : {}),
         ...(index === chunks.length - 1 && payload.customConfig ? { customConfig: payload.customConfig } : {}),
