@@ -1,5 +1,7 @@
+import { useEffect, useState } from "react";
 import { BellRing, Pencil, Trash2 } from "lucide-react";
 import type { ApiTask, ApiTaskOccurrence } from "@renewlet/shared/schemas/tasks";
+import { getTaskReminderDecision, taskLocalDate, taskScheduleOccurrence } from "@renewlet/shared/tasks";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -16,9 +18,31 @@ interface TaskListCardProps {
   onDelete?: () => void;
 }
 
+function minutesUntilReminder(task: ApiTask, occurrence: ApiTaskOccurrence, now: number): number | null {
+  const currentInstant = new Date(now);
+  if (!task.enabled || occurrence.completed || taskLocalDate(currentInstant, task.timezone) !== occurrence.occurrenceDate) return null;
+  if (getTaskReminderDecision(task, currentInstant)?.due) return 0;
+  const scheduledAt = Date.parse(taskScheduleOccurrence(task, occurrence.occurrenceDate).scheduledInstantUtc);
+  if (now < scheduledAt) return Math.max(1, Math.ceil((scheduledAt - now) / 60_000));
+  if (!task.repeatReminderEnabled) return null;
+  const elapsedMinutes = Math.floor((now - scheduledAt) / 60_000);
+  const nextRepeatIndex = Math.floor(elapsedMinutes / task.repeatReminderIntervalMinutes) + 1;
+  const nextReminderAt = scheduledAt + nextRepeatIndex * task.repeatReminderIntervalMinutes * 60_000;
+  if (taskLocalDate(new Date(nextReminderAt), task.timezone) !== occurrence.occurrenceDate) return null;
+  return Math.max(1, Math.ceil((nextReminderAt - now) / 60_000));
+}
+
 export function TaskListCard({ task, occurrence, busy, onCompletedChange, onEdit, onDelete }: TaskListCardProps) {
   const { t, formatDateOnly } = useI18n();
+  const [now, setNow] = useState(() => Date.now());
+  const isTodayOccurrence = occurrence ? occurrence.occurrenceDate === taskLocalDate(new Date(), task.timezone) : false;
   const recurrenceKey = `tasks.recurrence.${task.recurrenceType}` as MessageKey;
+  useEffect(() => {
+    if (!occurrence || occurrence.completed || !task.enabled || taskLocalDate(new Date(), task.timezone) !== occurrence.occurrenceDate) return;
+    const timer = window.setInterval(() => setNow(Date.now()), 30_000);
+    return () => window.clearInterval(timer);
+  }, [occurrence?.completed, occurrence?.occurrenceDate, task.enabled, task.timezone]);
+  const reminderMinutes = occurrence ? minutesUntilReminder(task, occurrence, now) : null;
   return (
     <article className={cn("rounded-xl border border-border bg-card p-4 shadow-card", !task.enabled && "opacity-65")}>
       <div className="flex items-start gap-3">
@@ -38,8 +62,14 @@ export function TaskListCard({ task, occurrence, busy, onCompletedChange, onEdit
           </div>
           <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
             <span className="inline-flex items-center gap-1.5"><BellRing className="h-3.5 w-3.5" />{task.reminderTime}</span>
+            {occurrence && !isTodayOccurrence ? <span>{formatDateOnly(occurrence.occurrenceDate)}</span> : null}
             <span>{t(recurrenceKey)}</span>
             {task.repeatReminderEnabled ? <span>{t("tasks.repeatEveryMinutes", { minutes: task.repeatReminderIntervalMinutes })}</span> : null}
+            {reminderMinutes !== null ? (
+              <span className="font-medium text-primary">
+                {reminderMinutes === 0 ? t("tasks.reminderDueNow") : t("tasks.nextReminderInMinutes", { minutes: reminderMinutes })}
+              </span>
+            ) : null}
             {occurrence?.completedAt ? <span>{t("tasks.completedAt", { time: new Date(occurrence.completedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) })}</span> : null}
             {!occurrence && task.nextOccurrenceDate ? <span>{t("tasks.nextOccurrence", { date: formatDateOnly(task.nextOccurrenceDate) })}</span> : null}
           </div>

@@ -183,7 +183,7 @@ func TestTaskRoutesUseOccurrenceScopedCompletionAndOwnerIsolation(t *testing.T) 
 	body := map[string]interface{}{
 		"title": "Submit report", "notes": nil, "enabled": true, "reminderTime": "18:00",
 		"recurrenceType": "daily", "recurrenceConfig": map[string]interface{}{"weekdays": []int{}},
-		"repeatReminderEnabled": true, "repeatReminderIntervalMinutes": 30,
+		"repeatReminderEnabled": true, "repeatReminderIntervalMinutes": 1,
 		"startDate": startDate, "endDate": nil,
 	}
 	encoded, err := json.Marshal(body)

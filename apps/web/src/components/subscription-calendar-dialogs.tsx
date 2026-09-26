@@ -19,6 +19,8 @@ import { getEffectiveSubscriptionStatus } from '@/modules/subscriptions/domain/s
 import { SubscriptionLogo } from '@/components/subscription-logo';
 import { formatBillingCycleLabel } from '@/lib/subscription-billing';
 import { SubscriptionStatusBadge } from '@/components/subscription-status-badge';
+import { TaskListCard } from '@/components/task-list-card';
+import type { ApiTaskOccurrence } from '@renewlet/shared/schemas/tasks';
 
 const DEFAULT_LOGO_FALLBACK_COLOR = "hsl(var(--primary))";
 
@@ -35,6 +37,7 @@ function CalendarSubscriptionLogo({ subscription, categoryColor, className }: Ca
 export interface CalendarDaySubscriptions {
   date: Date;
   subscriptions: SubscriptionCollectionItem[];
+  tasks?: ApiTaskOccurrence[];
 }
 
 export interface DaySubscriptionsDialogProps {
@@ -43,6 +46,7 @@ export interface DaySubscriptionsDialogProps {
   selectedDaySubs: CalendarDaySubscriptions | null;
   onSelectSubscription: (subscription: SubscriptionCollectionItem) => void;
   onPrefetchSubscription: (id: string) => void;
+  onEditTask?: (task: ApiTaskOccurrence) => void;
   today: DateOnly | string;
   isMobile?: boolean | undefined;
 }
@@ -51,12 +55,14 @@ interface DaySubscriptionsListProps {
   subscriptions: SubscriptionCollectionItem[];
   onSelectSubscription: (subscription: SubscriptionCollectionItem) => void;
   onPrefetchSubscription: (id: string) => void;
+  tasks?: ApiTaskOccurrence[];
+  onEditTask?: (task: ApiTaskOccurrence) => void;
   today: DateOnly | string;
 }
 
-function DaySubscriptionsList({ subscriptions, onSelectSubscription, onPrefetchSubscription, today }: DaySubscriptionsListProps) {
+function DaySubscriptionsList({ subscriptions, onSelectSubscription, onPrefetchSubscription, tasks = [], onEditTask, today }: DaySubscriptionsListProps) {
   const { config } = useCustomConfigState();
-  const { locale, formatCurrency } = useI18n();
+  const { t, locale, formatCurrency } = useI18n();
 
   return (
     <div className="grid min-w-0 max-w-full grid-cols-1 gap-2" data-testid="calendar-day-subscription-list">
@@ -96,6 +102,19 @@ function DaySubscriptionsList({ subscriptions, onSelectSubscription, onPrefetchS
           </button>
         );
       })}
+      {tasks.length > 0 ? (
+        <section className="grid gap-2" data-testid="calendar-day-task-list">
+          <h3 className="text-sm font-medium text-muted-foreground">{t("tasks.pageTitle")}</h3>
+          {tasks.map((task) => (
+            <TaskListCard
+              key={`${task.id}:${task.occurrenceDate}`}
+              task={task}
+              occurrence={task}
+              {...(onEditTask ? { onEdit: () => onEditTask(task) } : {})}
+            />
+          ))}
+        </section>
+      ) : null}
     </div>
   );
 }
@@ -106,6 +125,7 @@ export function DaySubscriptionsDialog({
   selectedDaySubs,
   onSelectSubscription,
   onPrefetchSubscription,
+  onEditTask,
   today,
   isMobile = false,
 }: DaySubscriptionsDialogProps) {
@@ -113,6 +133,17 @@ export function DaySubscriptionsDialog({
   const selectedDayLabel = selectedDaySubs
     ? formatDateTime(selectedDaySubs.date, { month: "short", day: "numeric" })
     : "";
+  const selectedDayHasTasks = (selectedDaySubs?.tasks?.length ?? 0) > 0;
+  const selectedDayTitle = selectedDaySubs
+    ? selectedDayHasTasks
+      ? `${selectedDayLabel} · ${t("tasks.pageTitle")}`
+      : t("calendar.dayRenewals", { date: selectedDayLabel })
+    : t("calendar.dayListFallbackDescription");
+  const selectedDayDescription = selectedDaySubs
+    ? selectedDayHasTasks
+      ? `${selectedDayLabel} ${t("tasks.pageTitle")}`
+      : t("calendar.dayListDescription", { date: selectedDayLabel })
+    : t("calendar.dayListFallbackDescription");
 
   if (isMobile) {
     // 移动端当天列表使用 Drawer，避免小屏上 Dialog 高度和日历网格滚动互相挤压。
@@ -120,12 +151,8 @@ export function DaySubscriptionsDialog({
       <MobileDrawerRoot open={open} onOpenChange={onOpenChange} shouldScaleBackground={false}>
         {open && (
           <MobileBottomDrawerContent
-            title={selectedDaySubs
-              ? t("calendar.dayRenewals", { date: selectedDayLabel })
-              : t("calendar.dayListFallbackDescription")}
-            description={selectedDaySubs
-              ? t("calendar.dayListDescription", { date: selectedDayLabel })
-              : t("calendar.dayListFallbackDescription")}
+            title={selectedDayTitle}
+            description={selectedDayDescription}
             descriptionMode="sr-only"
             closeLabel={t("common.close")}
             icon={<CalendarDays className="h-5 w-5 shrink-0 text-primary" />}
@@ -136,6 +163,8 @@ export function DaySubscriptionsDialog({
                   subscriptions={selectedDaySubs.subscriptions}
                   onSelectSubscription={onSelectSubscription}
                   onPrefetchSubscription={onPrefetchSubscription}
+                  {...(selectedDaySubs.tasks ? { tasks: selectedDaySubs.tasks } : {})}
+                  {...(onEditTask ? { onEditTask } : {})}
                   today={today}
                 />
               )}
@@ -151,12 +180,10 @@ export function DaySubscriptionsDialog({
         <DialogHeader>
           <DialogTitle className="text-lg font-semibold flex items-center gap-2">
             <CalendarDays className="h-5 w-5 text-primary" />
-            {selectedDaySubs && t("calendar.dayRenewals", { date: selectedDayLabel })}
+            {selectedDaySubs && selectedDayTitle}
           </DialogTitle>
           <DialogDescription className="sr-only">
-            {selectedDaySubs
-              ? t("calendar.dayListDescription", { date: selectedDayLabel })
-              : t("calendar.dayListFallbackDescription")}
+            {selectedDayDescription}
           </DialogDescription>
         </DialogHeader>
 
@@ -166,6 +193,8 @@ export function DaySubscriptionsDialog({
               subscriptions={selectedDaySubs.subscriptions}
               onSelectSubscription={onSelectSubscription}
               onPrefetchSubscription={onPrefetchSubscription}
+              {...(selectedDaySubs.tasks ? { tasks: selectedDaySubs.tasks } : {})}
+              {...(onEditTask ? { onEditTask } : {})}
               today={today}
             />
           </div>

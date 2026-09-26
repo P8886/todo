@@ -291,7 +291,7 @@ msgstr "当前错误没有可回显的响应正文。"
 #. js-lingui-explicit-id
 #: src/i18n/descriptors/common.ts:141
 msgid "nav.tasks"
-msgstr "待办 / 提醒"
+msgstr "待办列表"
 
 #. js-lingui-explicit-id
 #: src/i18n/descriptors/common.ts:122

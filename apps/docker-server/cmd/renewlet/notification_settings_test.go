@@ -7,6 +7,12 @@ import (
 	"testing"
 )
 
+func TestAppSettingsDefaultTimezone(t *testing.T) {
+	if got := defaultAppSettings().Timezone; got != "Asia/Shanghai" {
+		t.Fatalf("expected Asia/Shanghai timezone default, got %q", got)
+	}
+}
+
 func TestSettingsFromValueRejectsUnsupportedPersistedLocalePreference(t *testing.T) {
 	if _, err := settingsFromValue(json.RawMessage(`{"localePreference":"fr-FR","monthlyBudget":"2333"}`)); err == nil {
 		t.Fatal("expected unsupported persisted locale preference to fail")

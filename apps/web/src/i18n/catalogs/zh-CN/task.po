@@ -126,7 +126,7 @@ msgstr "开始日期"
 #. js-lingui-explicit-id
 #: src/i18n/descriptors/task.ts:4
 msgid "tasks.pageTitle"
-msgstr "待办 / 提醒"
+msgstr "待办列表"
 
 #. js-lingui-explicit-id
 #: src/i18n/descriptors/task.ts:36
@@ -187,6 +187,16 @@ msgstr "未完成 {count}"
 #: src/i18n/descriptors/task.ts:51
 msgid "tasks.repeatEveryMinutes"
 msgstr "未完成每 {minutes} 分钟提醒"
+
+#. js-lingui-explicit-id
+#: src/i18n/descriptors/task.ts:54
+msgid "tasks.nextReminderInMinutes"
+msgstr "距离下次提醒还有 {minutes} 分钟"
+
+#. js-lingui-explicit-id
+#: src/i18n/descriptors/task.ts:55
+msgid "tasks.reminderDueNow"
+msgstr "已到提醒时间"
 
 #. js-lingui-explicit-id
 #: src/i18n/descriptors/task.ts:29
@@ -262,3 +272,58 @@ msgstr "通知将发送到设置中已启用的全局通知渠道。"
 #: src/i18n/descriptors/task.ts:14
 msgid "tasks.repeat"
 msgstr "重复"
+
+#. js-lingui-explicit-id
+#: src/i18n/descriptors/task.ts:56
+msgid "tasks.thisWeek"
+msgstr "本周"
+
+#. js-lingui-explicit-id
+#: src/i18n/descriptors/task.ts:57
+msgid "tasks.thisMonth"
+msgstr "本月"
+
+#. js-lingui-explicit-id
+#: src/i18n/descriptors/task.ts:58
+msgid "tasks.thisYear"
+msgstr "本年"
+
+#. js-lingui-explicit-id
+#: src/i18n/descriptors/task.ts:59
+msgid "tasks.noIncompletePeriod"
+msgstr "所选时段没有未完成待办"
+
+#. js-lingui-explicit-id
+#: src/i18n/descriptors/task.ts:60
+msgid "tasks.noCompletedPeriod"
+msgstr "所选时段没有完成记录"
+
+#. js-lingui-explicit-id
+#: src/i18n/descriptors/task.ts:61
+msgid "tasks.viewLabel"
+msgstr "视图"
+
+#. js-lingui-explicit-id
+#: src/i18n/descriptors/task.ts:62
+msgid "tasks.viewTodos"
+msgstr "待办"
+
+#. js-lingui-explicit-id
+#: src/i18n/descriptors/task.ts:63
+msgid "tasks.viewCompletionHistory"
+msgstr "完成记录"
+
+#. js-lingui-explicit-id
+#: src/i18n/descriptors/task.ts:64
+msgid "tasks.timeRange"
+msgstr "时间范围"
+
+#. js-lingui-explicit-id
+#: src/i18n/descriptors/task.ts:65
+msgid "tasks.searchPlaceholder"
+msgstr "搜索标题或备注..."
+
+#. js-lingui-explicit-id
+#: src/i18n/descriptors/task.ts:66
+msgid "tasks.noSearchResults"
+msgstr "没有找到匹配的待办。"

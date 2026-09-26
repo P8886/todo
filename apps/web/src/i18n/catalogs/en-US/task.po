@@ -126,7 +126,7 @@ msgstr "Start date"
 #. js-lingui-explicit-id
 #: src/i18n/descriptors/task.ts:4
 msgid "tasks.pageTitle"
-msgstr "Tasks / Reminders"
+msgstr "Task List"
 
 #. js-lingui-explicit-id
 #: src/i18n/descriptors/task.ts:36
@@ -187,6 +187,16 @@ msgstr "Incomplete {count}"
 #: src/i18n/descriptors/task.ts:51
 msgid "tasks.repeatEveryMinutes"
 msgstr "Remind every {minutes} minutes until complete"
+
+#. js-lingui-explicit-id
+#: src/i18n/descriptors/task.ts:54
+msgid "tasks.nextReminderInMinutes"
+msgstr "Next reminder in {minutes} min"
+
+#. js-lingui-explicit-id
+#: src/i18n/descriptors/task.ts:55
+msgid "tasks.reminderDueNow"
+msgstr "Reminder due now"
 
 #. js-lingui-explicit-id
 #: src/i18n/descriptors/task.ts:29
@@ -262,3 +272,58 @@ msgstr "Notifications are sent through the global channels enabled in Settings."
 #: src/i18n/descriptors/task.ts:14
 msgid "tasks.repeat"
 msgstr "Repeat"
+
+#. js-lingui-explicit-id
+#: src/i18n/descriptors/task.ts:56
+msgid "tasks.thisWeek"
+msgstr "This week"
+
+#. js-lingui-explicit-id
+#: src/i18n/descriptors/task.ts:57
+msgid "tasks.thisMonth"
+msgstr "This month"
+
+#. js-lingui-explicit-id
+#: src/i18n/descriptors/task.ts:58
+msgid "tasks.thisYear"
+msgstr "This year"
+
+#. js-lingui-explicit-id
+#: src/i18n/descriptors/task.ts:59
+msgid "tasks.noIncompletePeriod"
+msgstr "No incomplete tasks in this period"
+
+#. js-lingui-explicit-id
+#: src/i18n/descriptors/task.ts:60
+msgid "tasks.noCompletedPeriod"
+msgstr "No completed tasks in this period"
+
+#. js-lingui-explicit-id
+#: src/i18n/descriptors/task.ts:61
+msgid "tasks.viewLabel"
+msgstr "View"
+
+#. js-lingui-explicit-id
+#: src/i18n/descriptors/task.ts:62
+msgid "tasks.viewTodos"
+msgstr "To-dos"
+
+#. js-lingui-explicit-id
+#: src/i18n/descriptors/task.ts:63
+msgid "tasks.viewCompletionHistory"
+msgstr "Completion history"
+
+#. js-lingui-explicit-id
+#: src/i18n/descriptors/task.ts:64
+msgid "tasks.timeRange"
+msgstr "Time range"
+
+#. js-lingui-explicit-id
+#: src/i18n/descriptors/task.ts:65
+msgid "tasks.searchPlaceholder"
+msgstr "Search title or notes..."
+
+#. js-lingui-explicit-id
+#: src/i18n/descriptors/task.ts:66
+msgid "tasks.noSearchResults"
+msgstr "No matching to-dos found."

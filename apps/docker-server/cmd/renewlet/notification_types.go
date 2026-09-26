@@ -502,7 +502,7 @@ func defaultAppSettings() appSettings {
 			DefaultThinkingControl: nil,
 		},
 		MonthlyBudget:            "1500",
-		Timezone:                 "UTC",
+		Timezone:                 "Asia/Shanghai",
 		NotificationTimeLocal:    "08:00",
 		NotificationReminderDays: defaultNotificationReminderDays,
 		EnabledChannels:          []string{},

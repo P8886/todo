@@ -16,12 +16,13 @@ afterEach(() => {
   for (const database of databases.splice(0)) database.close();
 });
 
-function migratedDatabase(): DatabaseSync {
+function migratedDatabase(throughMigration?: string): DatabaseSync {
   const database = new DatabaseSync(":memory:");
   databases.push(database);
   database.exec("PRAGMA foreign_keys = ON");
   const migrationsDirectory = resolve(import.meta.dirname, "../migrations");
   for (const name of readdirSync(migrationsDirectory).filter((value) => value.endsWith(".sql")).sort()) {
+    if (throughMigration !== undefined && name > throughMigration) break;
     database.exec(readFileSync(resolve(migrationsDirectory, name), "utf8"));
   }
   return database;
@@ -75,6 +76,21 @@ function insertTask(database: DatabaseSync, id: string, userId: string): void {
 }
 
 describe("Cloudflare task storage", () => {
+  it("preserves completions and accepts a one-minute repeat interval after migration", () => {
+    const database = migratedDatabase("0042_tasks.sql");
+    insertUser(database, "user-a");
+    insertTask(database, "task-a", "user-a");
+    database.prepare(`INSERT INTO task_completions (id, task_id, user_id, occurrence_date, completed_at, created_at)
+      VALUES ('done-a', 'task-a', 'user-a', '2026-09-16', '2026-09-16T10:12:00Z', '2026-09-16T10:12:00Z')`).run();
+    const migrationsDirectory = resolve(import.meta.dirname, "../migrations");
+    database.exec(readFileSync(resolve(migrationsDirectory, "0043_task_repeat_interval_min_one.sql"), "utf8"));
+    database.prepare("UPDATE tasks SET repeat_reminder_interval_minutes = 1 WHERE id = 'task-a'").run();
+
+    expect(database.prepare("SELECT repeat_reminder_interval_minutes AS interval FROM tasks WHERE id = 'task-a'").get()?.["interval"]).toBe(1);
+    expect(database.prepare("SELECT COUNT(*) AS count FROM task_completions WHERE task_id = 'task-a'").get()?.["count"]).toBe(1);
+    expect(database.prepare("PRAGMA foreign_key_check").all()).toEqual([]);
+  });
+
   it("keeps task definitions separate and enforces one completion per occurrence", () => {
     const database = migratedDatabase();
     insertUser(database, "user-a");

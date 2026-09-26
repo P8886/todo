@@ -3,6 +3,10 @@ import { createDefaultAppSettings } from "./settings-defaults";
 import { mergeAppSettingsPatch, normalizeSettingsValue, normalizeStoredSettingsPatch } from "./settings-normalization";
 
 describe("settings normalization", () => {
+  it("uses Asia/Shanghai as the default account timezone", () => {
+    expect(createDefaultAppSettings().timezone).toBe("Asia/Shanghai");
+  });
+
   it("recovers known dirty stored settings without dropping unrelated fields", () => {
     const defaults = createDefaultAppSettings();
     const settings = normalizeSettingsValue({

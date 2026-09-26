@@ -18,7 +18,7 @@ func ensureTasksCollection(app core.App, users *core.Collection) error {
 			&core.SelectField{Name: "recurrenceType", Required: true, Values: []string{"none", "daily", "weekdays", "weekly", "monthly", "custom-weekly"}},
 			&core.JSONField{Name: "recurrenceConfig", MaxSize: 4096},
 			&core.BoolField{Name: "repeatReminderEnabled"},
-			&core.NumberField{Name: "repeatReminderIntervalMinutes", OnlyInt: true, Min: types.Pointer(5.0), Max: types.Pointer(1440.0)},
+			&core.NumberField{Name: "repeatReminderIntervalMinutes", OnlyInt: true, Min: types.Pointer(1.0), Max: types.Pointer(1440.0)},
 			&core.TextField{Name: "startDate", Required: true, Max: 10, Pattern: `^\d{4}-\d{2}-\d{2}$`},
 			&core.TextField{Name: "endDate", Max: 10, Pattern: `^$|^\d{4}-\d{2}-\d{2}$`},
 		}

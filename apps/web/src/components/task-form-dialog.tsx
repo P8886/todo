@@ -150,7 +150,7 @@ export function TaskFormDialog({ open, onOpenChange, task, submitting, onSubmit 
                 <Input
                   id="task-repeat-interval"
                   type="number"
-                  min={5}
+                  min={1}
                   max={1440}
                   list="task-repeat-interval-options"
                   value={repeatInterval}

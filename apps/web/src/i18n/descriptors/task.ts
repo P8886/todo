@@ -1,7 +1,7 @@
 import { msg } from "@lingui/core/macro";
 
 export const messages = [
-  msg({ id: "tasks.pageTitle", message: "待办 / 提醒" }),
+  msg({ id: "tasks.pageTitle", message: "待办列表" }),
   msg({ id: "tasks.pageDescription", message: "按本地日期管理任务，并在完成前按设置持续提醒。" }),
   msg({ id: "tasks.addTask", message: "添加待办" }),
   msg({ id: "tasks.editTask", message: "编辑待办" }),
@@ -51,4 +51,17 @@ export const messages = [
   msg({ id: "tasks.repeatEveryMinutes", message: "未完成每 {minutes} 分钟提醒" }),
   msg({ id: "tasks.completedAt", message: "{time} 完成" }),
   msg({ id: "tasks.nextOccurrence", message: "下次：{date}" }),
+  msg({ id: "tasks.nextReminderInMinutes", message: "距离下次提醒还有 {minutes} 分钟" }),
+  msg({ id: "tasks.reminderDueNow", message: "已到提醒时间" }),
+  msg({ id: "tasks.thisWeek", message: "本周" }),
+  msg({ id: "tasks.thisMonth", message: "本月" }),
+  msg({ id: "tasks.thisYear", message: "本年" }),
+  msg({ id: "tasks.noIncompletePeriod", message: "所选时段没有未完成待办" }),
+  msg({ id: "tasks.noCompletedPeriod", message: "所选时段没有完成记录" }),
+  msg({ id: "tasks.viewLabel", message: "视图" }),
+  msg({ id: "tasks.viewTodos", message: "待办" }),
+  msg({ id: "tasks.viewCompletionHistory", message: "完成记录" }),
+  msg({ id: "tasks.timeRange", message: "时间范围" }),
+  msg({ id: "tasks.searchPlaceholder", message: "搜索标题或备注..." }),
+  msg({ id: "tasks.noSearchResults", message: "没有找到匹配的待办。" }),
 ];

@@ -14,7 +14,7 @@ import (
 )
 
 const (
-	taskRepeatReminderMinMinutes = 5
+	taskRepeatReminderMinMinutes = 1
 	taskRepeatReminderMaxMinutes = 1440
 )
 

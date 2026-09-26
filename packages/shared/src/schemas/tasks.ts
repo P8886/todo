@@ -4,7 +4,7 @@ import { okResponseSchema } from "./common";
 import { isValidDateOnly, isValidLocalTime } from "../runtime";
 
 export const TASK_RECURRENCE_TYPES = ["none", "daily", "weekdays", "weekly", "monthly", "custom-weekly"] as const;
-export const TASK_REPEAT_REMINDER_MIN_MINUTES = 5;
+export const TASK_REPEAT_REMINDER_MIN_MINUTES = 1;
 export const TASK_REPEAT_REMINDER_MAX_MINUTES = 1_440;
 
 const dateOnlySchema = z.string().refine(isValidDateOnly, "Invalid date");

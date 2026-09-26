@@ -9,12 +9,18 @@
  */
 
 import { useState, useMemo } from 'react';
+import type { ApiTask, ApiTaskCompletion, ApiTaskOccurrence, TaskCreateBody } from '@renewlet/shared/schemas/tasks';
+import { isTaskOccurrenceOnDate } from '@renewlet/shared/tasks';
 import type { Subscription, SubscriptionCollectionItem } from '@/types/subscription';
 import { Button } from '@/components/ui/button';
 import { ChevronLeft, ChevronRight, CalendarDays } from 'lucide-react';
+import { TaskFormDialog } from '@/components/task-form-dialog';
+import { TaskListCard } from '@/components/task-list-card';
+import { toast } from '@/components/ui/sonner';
 import { useExchangeRates } from '@/hooks/use-exchange-rates';
 import { useSettings } from '@/hooks/use-settings';
 import { useMediaQuery } from '@/hooks/use-media-query';
+import { useTaskCompletions, useTasks, useUpdateTask } from '@/hooks/use-tasks';
 import {
   format,
   eachDayOfInterval,
@@ -58,6 +64,8 @@ const WEEKDAY_REFERENCE_DATES = [
   new Date(2024, 0, 7),
 ] as const;
 
+const EMPTY_TASKS: ApiTask[] = [];
+const EMPTY_TASK_COMPLETIONS: ApiTaskCompletion[] = [];
 
 /** 续费/到期日历组件。 */
 export const SubscriptionCalendar = ({
@@ -68,6 +76,11 @@ export const SubscriptionCalendar = ({
 }: SubscriptionCalendarProps) => {
   const { t, locale, formatDateTime, formatCurrency } = useI18n();
   const isMobileCalendar = useMediaQuery("(max-width: 639px)");
+  const tasksQuery = useTasks();
+  const taskCompletionsQuery = useTaskCompletions();
+  const updateTask = useUpdateTask();
+  const tasks = tasksQuery.data ?? EMPTY_TASKS;
+  const taskCompletions = taskCompletionsQuery.data ?? EMPTY_TASK_COMPLETIONS;
   // 默认货币来自 Settings（持久化到 SQLite），用于日历底部“预计支出”的换算口径。
   const { data: settings } = useSettings();
   const defaultCurrency = settings?.defaultCurrency ?? 'CNY';
@@ -87,6 +100,8 @@ export const SubscriptionCalendar = ({
   } = useSubscriptionDetailDialog(subscriptions);
   const [dayListOpen, setDayListOpen] = useState(false);
   const [selectedDaySubs, setSelectedDaySubs] = useState<CalendarDaySubscriptions | null>(null);
+  const [taskDialogOpen, setTaskDialogOpen] = useState(false);
+  const [editingTask, setEditingTask] = useState<ApiTask | null>(null);
   const [yearPickerOpen, setYearPickerOpen] = useState(false);
   const [monthPickerOpen, setMonthPickerOpen] = useState(false);
   const [yearRangeStart, setYearRangeStart] = useState(() => Math.floor(new Date().getFullYear() / 12) * 12);
@@ -116,30 +131,7 @@ export const SubscriptionCalendar = ({
     return map;
   }, [subscriptions, today]);
 
-  /**
-   * 日历底部汇总：本月续费/到期事件数量 + 预计支出（换算到 defaultCurrency）。
-   *
-   * 说明：
-   * - 预计支出按“本月发生续费”的订阅做一次性扣费汇总（不做月度折算）
-   * - 汇率来自 useExchangeRates（缓存优先；失败时 fallback 到内置汇率）
-   */
-  const monthlySummary = useMemo(() => {
-    let renewalsCount = 0;
-    let estimatedSpending = 0;
-
-    for (const [dateKey, daySubs] of subscriptionsByDate.entries()) {
-      if (!isSameMonthDateOnly(dateKey, dateToDateOnly(currentMonth))) continue;
-
-      renewalsCount += daySubs.length;
-      for (const sub of daySubs) {
-        estimatedSpending += convert(sub.price, sub.currency, defaultCurrency);
-      }
-    }
-
-    return { renewalsCount, estimatedSpending };
-  }, [subscriptionsByDate, currentMonth, convert, defaultCurrency]);
-
-  // 生成当前月视图需要展示的日期网格（包含前后补齐的周）
+  // 生成当前月视图需要展示的日期网格（包含前后补齐的周）。
   const calendarDays = useMemo(() => {
     const range = getSubscriptionCalendarRange(currentMonth);
     return eachDayOfInterval({
@@ -147,6 +139,63 @@ export const SubscriptionCalendar = ({
       end: dateOnlyToLocalDate(range.to),
     });
   }, [currentMonth]);
+
+  const taskOccurrencesByDate = useMemo(() => {
+    const completionByOccurrence = new Map<string, ApiTaskCompletion>();
+    for (const completion of taskCompletions) {
+      completionByOccurrence.set(`${completion.taskId}:${completion.occurrenceDate}`, completion);
+    }
+    const map = new Map<string, ApiTaskOccurrence[]>();
+
+    for (const day of calendarDays) {
+      const dateKey = format(day, 'yyyy-MM-dd');
+      const occurrences = tasks
+        .filter((task) => task.enabled && isTaskOccurrenceOnDate(task, dateKey))
+        .map((task) => {
+          const completion = completionByOccurrence.get(`${task.id}:${dateKey}`);
+          return {
+            ...task,
+            occurrenceDate: dateKey,
+            completed: completion !== undefined,
+            completedAt: completion?.completedAt ?? null,
+          };
+        })
+        .sort((left, right) => left.reminderTime.localeCompare(right.reminderTime));
+
+      if (occurrences.length > 0) map.set(dateKey, occurrences);
+    }
+
+    return map;
+  }, [calendarDays, tasks, taskCompletions]);
+
+  /**
+   * 日历底部汇总：本月续费/到期、任务 occurrence 数量和预计支出。
+   *
+   * 说明：
+   * - 预计支出按“本月发生续费”的订阅做一次性扣费汇总（不做月度折算）
+   * - 汇率来自 useExchangeRates（缓存优先；失败时 fallback 到内置汇率）
+   */
+  const monthlySummary = useMemo(() => {
+    let renewalsCount = 0;
+    let taskOccurrencesCount = 0;
+    let estimatedSpending = 0;
+    const currentMonthDate = dateToDateOnly(currentMonth);
+
+    for (const [dateKey, daySubs] of subscriptionsByDate.entries()) {
+      if (!isSameMonthDateOnly(dateKey, currentMonthDate)) continue;
+
+      renewalsCount += daySubs.length;
+      for (const sub of daySubs) {
+        estimatedSpending += convert(sub.price, sub.currency, defaultCurrency);
+      }
+    }
+
+    for (const [dateKey, dayTasks] of taskOccurrencesByDate.entries()) {
+      if (isSameMonthDateOnly(dateKey, currentMonthDate)) taskOccurrencesCount += dayTasks.length;
+    }
+
+    return { renewalsCount, taskOccurrencesCount, estimatedSpending };
+  }, [subscriptionsByDate, taskOccurrencesByDate, currentMonth, convert, defaultCurrency]);
 
   const monthlyAgendaGroups = useMemo(() => {
     return calendarDays
@@ -162,6 +211,16 @@ export const SubscriptionCalendar = ({
       .filter((group) => group.subscriptions.length > 0);
   }, [calendarDays, currentMonth, subscriptionsByDate]);
 
+  const monthlyTaskAgendaGroups = useMemo(() => {
+    return calendarDays
+      .filter((day) => isSameMonth(day, currentMonth))
+      .map((day) => {
+        const dateKey = format(day, 'yyyy-MM-dd');
+        return { date: day, dateKey, tasks: taskOccurrencesByDate.get(dateKey) ?? [] };
+      })
+      .filter((group) => group.tasks.length > 0);
+  }, [calendarDays, currentMonth, taskOccurrencesByDate]);
+
   const goToPreviousMonth = () => onCurrentMonthChange(subMonths(currentMonth, 1));
   const goToNextMonth = () => onCurrentMonthChange(addMonths(currentMonth, 1));
   const goToToday = () => onCurrentMonthChange(new Date());
@@ -170,9 +229,31 @@ export const SubscriptionCalendar = ({
     handleViewDetails(sub.id);
   };
 
-  const handleShowDayList = (date: Date, subs: SubscriptionCollectionItem[]) => {
-    setSelectedDaySubs({ date, subscriptions: subs });
+  const handleShowDayList = (date: Date, subs: SubscriptionCollectionItem[], tasks: ApiTaskOccurrence[]) => {
+    setSelectedDaySubs({ date, subscriptions: subs, tasks });
     setDayListOpen(true);
+  };
+
+  const handleEditTask = (task: ApiTask) => {
+    setDayListOpen(false);
+    setEditingTask(task);
+    setTaskDialogOpen(true);
+  };
+
+  const handleTaskDialogOpenChange = (open: boolean) => {
+    setTaskDialogOpen(open);
+    if (!open) setEditingTask(null);
+  };
+
+  const handleSaveTask = async (body: TaskCreateBody) => {
+    if (!editingTask) return;
+    try {
+      await updateTask.mutateAsync({ id: editingTask.id, body });
+      toast.success(t("tasks.updated"));
+      handleTaskDialogOpenChange(false);
+    } catch {
+      toast.error(t("tasks.saveFailed"));
+    }
   };
 
   const handleSelectFromList = (sub: SubscriptionCollectionItem) => {
@@ -350,6 +431,17 @@ export const SubscriptionCalendar = ({
           </div>
         </div>
 
+        <div className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-muted-foreground" role="group" aria-label={t("calendar.title")}>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="h-2 w-2 rounded-full bg-primary" aria-hidden="true" />
+            {t("calendar.monthlyRenewals")}
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="h-2 w-2 rounded-full bg-amber-500" aria-hidden="true" />
+            {t("tasks.pageTitle")}
+          </span>
+        </div>
+
         {/* 星期标题 */}
         <div className="mb-2 grid grid-cols-7">
           {weekdayLabels.map((day) => (
@@ -369,10 +461,12 @@ export const SubscriptionCalendar = ({
               {calendarDays.map((day) => {
                 const dateKey = format(day, 'yyyy-MM-dd');
                 const daySubs = subscriptionsByDate.get(dateKey) || [];
+                const dayTasks = taskOccurrencesByDate.get(dateKey) ?? [];
                 const isCurrentMonth = isSameMonth(day, currentMonth);
                 const isDayToday = isToday(day);
                 const dayLabel = formatDateTime(day, { month: "short", day: "numeric" });
-                const hasRenewals = daySubs.length > 0;
+                const dayEventCount = daySubs.length + dayTasks.length;
+                const hasEvents = dayEventCount > 0;
                 const dayContent = (
                   <>
                     <span
@@ -385,20 +479,14 @@ export const SubscriptionCalendar = ({
                     >
                       {format(day, 'd')}
                     </span>
-                    <span className="flex h-4 items-center justify-center">
-                      {daySubs.length === 1 && (
-                        <span className="h-1.5 w-1.5 rounded-full bg-primary" aria-hidden="true" />
-                      )}
-                      {daySubs.length > 1 && (
-                        <span className="min-w-4 rounded-full bg-primary/15 px-1 text-[10px] font-semibold leading-4 text-primary">
-                          {daySubs.length}
-                        </span>
-                      )}
+                    <span className="flex h-4 items-center justify-center gap-1">
+                      {daySubs.length > 0 ? <span className="h-1.5 w-1.5 rounded-full bg-primary" aria-hidden="true" /> : null}
+                      {dayTasks.length > 0 ? <span className="h-1.5 w-1.5 rounded-full bg-amber-500" aria-hidden="true" /> : null}
                     </span>
                   </>
                 );
 
-                if (!hasRenewals) {
+                if (!hasEvents) {
                   return (
                     <div
                       key={dateKey}
@@ -416,8 +504,8 @@ export const SubscriptionCalendar = ({
                   <button
                     key={dateKey}
                     type="button"
-                    aria-label={t("calendar.dayRenewalCount", { date: dayLabel, count: daySubs.length })}
-                    onClick={() => handleShowDayList(day, daySubs)}
+                    aria-label={t("calendar.dayRenewalCount", { date: dayLabel, count: dayEventCount })}
+                    onClick={() => handleShowDayList(day, daySubs, dayTasks)}
                     className={cn(
                       "flex min-h-11 flex-col items-center justify-center rounded-lg border border-border bg-secondary/40 transition-colors hover:border-primary/40 hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
                       !isCurrentMonth && "bg-muted/30",
@@ -491,6 +579,37 @@ export const SubscriptionCalendar = ({
                 </div>
               )}
             </div>
+
+            {monthlyTaskAgendaGroups.length > 0 ? (
+              <div className="mt-5 min-w-0 max-w-full border-t border-border pt-4" data-testid="calendar-mobile-task-agenda">
+                <div className="mb-3 flex min-w-0 items-center justify-between gap-3">
+                  <h4 className="min-w-0 truncate text-sm font-semibold text-foreground">{t("tasks.pageTitle")}</h4>
+                  <span className="shrink-0 text-xs text-muted-foreground">{monthlySummary.taskOccurrencesCount}</span>
+                </div>
+                <div className="grid min-w-0 max-w-full grid-cols-1 gap-4">
+                  {monthlyTaskAgendaGroups.map((group) => (
+                    <section key={group.dateKey} className="grid min-w-0 max-w-full grid-cols-1 gap-2">
+                      <div className="flex min-w-0 items-center justify-between gap-3 text-xs">
+                        <span className="min-w-0 truncate font-medium text-muted-foreground">
+                          {formatDateTime(group.date, { month: "short", day: "numeric", weekday: "short" })}
+                        </span>
+                        <span className="shrink-0 text-amber-600 dark:text-amber-300">{group.tasks.length}</span>
+                      </div>
+                      <div className="grid min-w-0 max-w-full grid-cols-1 gap-2">
+                        {group.tasks.map((task) => (
+                          <TaskListCard
+                            key={`${task.id}:${task.occurrenceDate}`}
+                            task={task}
+                            occurrence={task}
+                            onEdit={() => handleEditTask(task)}
+                          />
+                        ))}
+                      </div>
+                    </section>
+                  ))}
+                </div>
+              </div>
+            ) : null}
           </>
         ) : (
           /* 日历网格 */
@@ -498,6 +617,7 @@ export const SubscriptionCalendar = ({
             {calendarDays.map((day) => {
               const dateKey = format(day, 'yyyy-MM-dd');
               const daySubs = subscriptionsByDate.get(dateKey) || [];
+              const dayTasks = taskOccurrencesByDate.get(dateKey) ?? [];
               const isCurrentMonth = isSameMonth(day, currentMonth);
               const isDayToday = isToday(day);
 
@@ -523,7 +643,7 @@ export const SubscriptionCalendar = ({
                     </span>
                   </div>
 
-                  {/* 订阅项 */}
+                  {/* 日历事件 */}
                   <div className="grid gap-0.5">
                     <TooltipProvider delayDuration={200}>
                       {daySubs.slice(0, 2).map((sub) => (
@@ -551,12 +671,31 @@ export const SubscriptionCalendar = ({
                           </TooltipContent>
                         </Tooltip>
                       ))}
-                      {daySubs.length > 2 && (
+                      {dayTasks.slice(0, 2).map((task) => (
+                        <Tooltip key={`${task.id}:${task.occurrenceDate}`}>
+                          <TooltipTrigger asChild>
+                            <button
+                              type="button"
+                              aria-label={`${task.title} ${task.reminderTime}`}
+                              onClick={() => handleEditTask(task)}
+                              className="flex w-full min-w-0 items-center gap-1 truncate rounded border border-amber-500/25 bg-amber-500/10 px-1.5 py-0.5 text-left text-xs text-foreground transition-colors hover:bg-amber-500/15"
+                            >
+                              <span className="shrink-0 text-[10px] text-muted-foreground">{task.reminderTime}</span>
+                              <span className={cn("min-w-0 truncate", task.completed && "text-muted-foreground line-through")}>{task.title}</span>
+                            </button>
+                          </TooltipTrigger>
+                          <TooltipContent side="top" className="text-xs">
+                            <p className="font-medium">{task.title}</p>
+                            <p className="text-muted-foreground">{task.reminderTime}</p>
+                          </TooltipContent>
+                        </Tooltip>
+                      ))}
+                      {(daySubs.length > 2 || dayTasks.length > 2) && (
                         <button
-                          onClick={() => handleShowDayList(day, daySubs)}
+                          onClick={() => handleShowDayList(day, daySubs, dayTasks)}
                           className="w-full cursor-pointer text-center text-xs text-primary hover:text-primary-glow hover:underline"
                         >
-                          {t("calendar.more", { count: daySubs.length - 2 })}
+                          {t("calendar.more", { count: Math.max(0, daySubs.length - 2) + Math.max(0, dayTasks.length - 2) })}
                         </button>
                       )}
                     </TooltipProvider>
@@ -569,14 +708,20 @@ export const SubscriptionCalendar = ({
 
         {/* 月度汇总 */}
         <div className="mt-4 border-t border-border pt-4">
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
             <div className="text-sm">
               <span className="text-muted-foreground">{t("calendar.monthlyRenewals")}</span>
               <p className="font-semibold text-foreground mt-1">
                 {t("calendar.renewalCount", { count: monthlySummary.renewalsCount })}
               </p>
             </div>
-            <div className="text-sm text-right">
+            <div className="text-sm">
+              <span className="text-muted-foreground">{t("tasks.pageTitle")}</span>
+              <p className="font-semibold text-foreground mt-1">
+                {t("calendar.renewalCount", { count: monthlySummary.taskOccurrencesCount })}
+              </p>
+            </div>
+            <div className="text-sm sm:text-right">
               <span className="text-muted-foreground">{t("calendar.estimatedSpend")}</span>
               <p className="font-semibold text-foreground mt-1">
                 {formatCurrency(monthlySummary.estimatedSpending, defaultCurrency)}
@@ -606,8 +751,16 @@ export const SubscriptionCalendar = ({
         selectedDaySubs={selectedDaySubs}
         onSelectSubscription={handleSelectFromList}
         onPrefetchSubscription={handlePrefetchDetails}
+        onEditTask={handleEditTask}
         today={today}
         isMobile={isMobileCalendar}
+      />
+      <TaskFormDialog
+        open={taskDialogOpen}
+        onOpenChange={handleTaskDialogOpenChange}
+        task={editingTask}
+        submitting={updateTask.isPending}
+        onSubmit={handleSaveTask}
       />
     </>
   );
