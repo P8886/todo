@@ -1,7 +1,7 @@
-import { useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Temporal } from "@js-temporal/polyfill";
-import { Circle, ListTodo, Plus, Search } from "lucide-react";
-import { nextTaskOccurrenceDate, taskLocalDate } from "@renewlet/shared/tasks";
+import { ChevronDown, Circle, ListTodo, Plus, Search } from "lucide-react";
+import { nextTaskOccurrenceDate, taskLocalDate, taskScheduleOccurrence } from "@renewlet/shared/tasks";
 import type { ApiTask, ApiTaskCompletion, ApiTaskOccurrence, TaskCreateBody } from "@renewlet/shared/schemas/tasks";
 import { Header } from "@/components/header";
 import { TaskFormDialog } from "@/components/task-form-dialog";
@@ -24,6 +24,7 @@ import { useZonedToday } from "@/hooks/use-zoned-today";
 import { useI18n } from "@/i18n/I18nProvider";
 import { useRouteReady } from "@/components/route-progress";
 import { DEFAULT_SETTINGS } from "@/types/subscription";
+import { cn } from "@/lib/utils";
 
 const EMPTY_TODAY_TASKS: ApiTaskOccurrence[] = [];
 const TASK_PERIOD_VIEWS = [
@@ -64,6 +65,26 @@ function taskCompletionIsInTimeRange(completion: ApiTaskCompletion, timeRange: T
 function matchesTaskSearch(title: string, notes: string | undefined, searchQuery: string): boolean {
   if (!searchQuery) return true;
   return `${title}\n${notes ?? ""}`.toLowerCase().includes(searchQuery);
+}
+
+function groupTaskOccurrences(occurrences: ApiTaskOccurrence[]): ApiTaskOccurrence[][] {
+  const groups = new Map<string, ApiTaskOccurrence[]>();
+  for (const occurrence of occurrences) {
+    const group = groups.get(occurrence.id);
+    if (group) group.push(occurrence);
+    else groups.set(occurrence.id, [occurrence]);
+  }
+  return [...groups.values()];
+}
+
+function groupTaskCompletions(completions: ApiTaskCompletion[]): ApiTaskCompletion[][] {
+  const groups = new Map<string, ApiTaskCompletion[]>();
+  for (const completion of completions) {
+    const group = groups.get(completion.taskId);
+    if (group) group.push(completion);
+    else groups.set(completion.taskId, [completion]);
+  }
+  return [...groups.values()];
 }
 
 function taskOccurrencesForPeriod(
@@ -114,8 +135,10 @@ export default function TasksPage() {
   const [activeView, setActiveView] = useState<TaskListView>("todo");
   const [timeRange, setTimeRange] = useState<TaskTimeRange>("today");
   const [searchQuery, setSearchQuery] = useState("");
+  const [now, setNow] = useState(() => Date.now());
   const normalizedSearchQuery = searchQuery.trim().toLowerCase();
   const todayTasks = todayQuery.data ?? EMPTY_TODAY_TASKS;
+  const todayOccurrencesByTaskId = useMemo(() => new Map(todayTasks.map((task) => [task.id, task])), [todayTasks]);
   const incomplete = useMemo(() => todayTasks.filter((task) => !task.completed), [todayTasks]);
   const periodView = activeView === "todo" ? TASK_PERIOD_VIEWS.find(({ value }) => value === timeRange)?.value : undefined;
   const periodTasks = useMemo(() => periodView
@@ -129,6 +152,8 @@ export default function TasksPage() {
   const visibleCompletions = (completionsQuery.data ?? []).filter((completion) =>
     taskCompletionIsInTimeRange(completion, timeRange, today)
       && matchesTaskSearch(completion.title, taskNotesById.get(completion.taskId), normalizedSearchQuery));
+  const groupedTodoOccurrences = groupTaskOccurrences(todoOccurrences);
+  const groupedCompletions = groupTaskCompletions(visibleCompletions);
   const todoEmptyText = normalizedSearchQuery
     ? t("tasks.noSearchResults")
     : timeRange === "today"
@@ -149,6 +174,13 @@ export default function TasksPage() {
       ? tasksQuery.isPending
       : tasksQuery.isPending || completionsQuery.isPending;
   const completedLoading = completionsQuery.isPending || tasksQuery.isPending;
+
+  useEffect(() => {
+    if (activeView !== "todo" || !periodView) return;
+    setNow(Date.now());
+    const timer = window.setInterval(() => setNow(Date.now()), 30_000);
+    return () => window.clearInterval(timer);
+  }, [activeView, periodView]);
 
   const openCreate = () => {
     setEditingTask(null);
@@ -192,6 +224,30 @@ export default function TasksPage() {
       toast.error(t("tasks.completionFailed"));
     }
   };
+
+  const renderOccurrence = (task: ApiTaskOccurrence) => {
+    const isToday = task.occurrenceDate === taskLocalDate(new Date(), task.timezone);
+    return (
+      <TaskListCard
+        key={`${task.id}:${task.occurrenceDate}`}
+        task={task}
+        occurrence={task}
+        busy={isToday && setCompleted.isPending && setCompleted.variables?.id === task.id && setCompleted.variables?.occurrenceDate === task.occurrenceDate}
+        {...(isToday ? { onCompletedChange: (next: boolean) => void toggleCompleted(task.id, task.occurrenceDate, next) } : {})}
+        onEdit={() => openEdit(task)}
+      />
+    );
+  };
+
+  const renderCompletion = (completion: ApiTaskCompletion) => (
+    <article key={completion.id} className="rounded-xl border border-border bg-card p-4 shadow-card">
+      <h3 className="font-medium text-foreground">{completion.title}</h3>
+      <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">
+        <span>{formatDateOnly(completion.occurrenceDate)}</span>
+        <span>{t("tasks.completedAt", { time: new Date(completion.completedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) })}</span>
+      </div>
+    </article>
+  );
 
   const error = settingsQuery.error ?? tasksQuery.error ?? todayQuery.error ?? completionsQuery.error;
   return (
@@ -254,9 +310,10 @@ export default function TasksPage() {
             {activeView === "todo" && timeRange === "all" ? (
               <div className="mt-6 grid gap-3">
                 {tasksQuery.isPending ? <TaskLoading /> : null}
-                {visibleTaskDefinitions.map((task) => (
-                  <TaskListCard key={task.id} task={task} onEdit={() => openEdit(task)} onDelete={() => void removeTask(task)} />
-                ))}
+                {visibleTaskDefinitions.map((task) => {
+                  const todayOccurrence = todayOccurrencesByTaskId.get(task.id);
+                  return <TaskListCard key={task.id} task={task} {...(todayOccurrence ? { todayOccurrence } : {})} onEdit={() => openEdit(task)} onDelete={() => void removeTask(task)} />;
+                })}
                 {!tasksQuery.isPending && visibleTaskDefinitions.length === 0 ? <EmptyState text={todoEmptyText} /> : null}
               </div>
             ) : null}
@@ -264,18 +321,21 @@ export default function TasksPage() {
             {activeView === "todo" && timeRange !== "all" ? (
               <div className="mt-6">
                 {todoLoading ? <TaskLoading /> : (
-                  <TaskSection title={t("tasks.incompleteCount", { count: todoOccurrences.length })} icon={<Circle className="h-5 w-5" />} empty={todoEmptyText}>
-                    {todoOccurrences.map((task) => {
-                      const isToday = task.occurrenceDate === taskLocalDate(new Date(), task.timezone);
+                  <TaskSection title={t("tasks.incompleteCount", { count: groupedTodoOccurrences.length })} icon={<Circle className="h-5 w-5" />} empty={todoEmptyText}>
+                    {groupedTodoOccurrences.map((group) => {
+                      const first = group[0];
+                      if (!first) return null;
+                      if (group.length === 1) return renderOccurrence(first);
+                      const overdue = now > Date.parse(taskScheduleOccurrence(first, first.occurrenceDate).scheduledInstantUtc);
                       return (
-                        <TaskListCard
-                          key={`${task.id}:${task.occurrenceDate}`}
-                          task={task}
-                          occurrence={task}
-                          busy={isToday && setCompleted.isPending && setCompleted.variables?.id === task.id && setCompleted.variables?.occurrenceDate === task.occurrenceDate}
-                          {...(isToday ? { onCompletedChange: (next: boolean) => void toggleCompleted(task.id, task.occurrenceDate, next) } : {})}
-                          onEdit={() => openEdit(task)}
-                        />
+                        <TaskOccurrenceGroup
+                          key={first.id}
+                          title={first.title}
+                          summary={`${first.reminderTime} · ${t("tasks.incompleteCount", { count: group.length })}`}
+                          overdue={overdue}
+                        >
+                          {group.map(renderOccurrence)}
+                        </TaskOccurrenceGroup>
                       );
                     })}
                   </TaskSection>
@@ -286,15 +346,16 @@ export default function TasksPage() {
             {activeView === "completed" ? (
               <div className="mt-6 grid gap-3">
                 {completedLoading ? <TaskLoading /> : null}
-                {visibleCompletions.map((completion) => (
-                  <article key={completion.id} className="rounded-xl border border-border bg-card p-4 shadow-card">
-                    <h3 className="font-medium text-foreground">{completion.title}</h3>
-                    <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">
-                      <span>{formatDateOnly(completion.occurrenceDate)}</span>
-                      <span>{t("tasks.completedAt", { time: new Date(completion.completedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) })}</span>
-                    </div>
-                  </article>
-                ))}
+                {groupedCompletions.map((group) => {
+                  const first = group[0];
+                  if (!first) return null;
+                  if (group.length === 1) return renderCompletion(first);
+                  return (
+                    <TaskOccurrenceGroup key={first.taskId} title={first.title} summary={t("tasks.completedCount", { count: group.length })}>
+                      {group.map(renderCompletion)}
+                    </TaskOccurrenceGroup>
+                  );
+                })}
                 {!completedLoading && visibleCompletions.length === 0 ? <EmptyState text={completionEmptyText} /> : null}
               </div>
             ) : null}
@@ -309,6 +370,25 @@ export default function TasksPage() {
         onSubmit={saveTask}
       />
     </div>
+  );
+}
+
+function TaskOccurrenceGroup({ title, summary, overdue = false, children }: { title: string; summary: string; overdue?: boolean; children: ReactNode }) {
+  const { t } = useI18n();
+  return (
+    <details className={cn("group rounded-xl border border-border bg-card shadow-card", overdue && "border-warning/50 bg-warning/5")}>
+      <summary className="flex cursor-pointer list-none items-center gap-3 p-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
+        <ChevronDown aria-hidden="true" className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180" />
+        <span className="min-w-0 flex-1">
+          <span className="flex flex-wrap items-center gap-2">
+            <span className="font-medium text-foreground">{title}</span>
+            {overdue ? <span className="rounded-full border border-warning/40 bg-warning/10 px-2 py-0.5 text-xs font-medium text-warning">{t("tasks.scheduledTimePassed")}</span> : null}
+          </span>
+          <span className="mt-1 block text-sm text-muted-foreground">{summary}</span>
+        </span>
+      </summary>
+      <div className="grid gap-2 border-t border-border p-3">{children}</div>
+    </details>
   );
 }
 

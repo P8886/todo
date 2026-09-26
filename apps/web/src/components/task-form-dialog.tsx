@@ -17,6 +17,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { useI18n } from "@/i18n/I18nProvider";
 import { useSettings } from "@/hooks/use-settings";
 import { useZonedToday } from "@/hooks/use-zoned-today";
+import { taskReminderPresetDateTime, type TaskReminderPreset } from "@/lib/time/task-reminder-presets";
+import { DEFAULT_SETTINGS } from "@/types/subscription";
 
 interface TaskFormDialogProps {
   open: boolean;
@@ -28,11 +30,19 @@ interface TaskFormDialogProps {
 
 const recurrenceTypes: TaskRecurrenceType[] = ["none", "daily", "weekdays", "weekly", "monthly", "custom-weekly"];
 const weekdays = [1, 2, 3, 4, 5, 6, 7] as const;
+const reminderPresets = [
+  { value: "now", label: "tasks.timePreset.now" },
+  { value: "fiveMinutes", label: "tasks.timePreset.fiveMinutes" },
+  { value: "tenMinutes", label: "tasks.timePreset.tenMinutes" },
+  { value: "thirtyMinutes", label: "tasks.timePreset.thirtyMinutes" },
+  { value: "tomorrowSameTime", label: "tasks.timePreset.tomorrowSameTime" },
+] as const;
 
 export function TaskFormDialog({ open, onOpenChange, task, submitting, onSubmit }: TaskFormDialogProps) {
   const { t } = useI18n();
   const settings = useSettings().data;
-  const today = useZonedToday(settings?.timezone ?? "UTC");
+  const timeZone = task?.timezone ?? settings?.timezone ?? DEFAULT_SETTINGS.timezone;
+  const today = useZonedToday(timeZone);
   const [title, setTitle] = useState("");
   const [notes, setNotes] = useState("");
   const [enabled, setEnabled] = useState(true);
@@ -80,6 +90,13 @@ export function TaskFormDialog({ open, onOpenChange, task, submitting, onSubmit 
       : current.filter((value) => value !== day));
   };
 
+  const applyReminderPreset = (preset: TaskReminderPreset) => {
+    const selected = taskReminderPresetDateTime(preset, timeZone, new Date());
+    setStartDate(selected.startDate);
+    setReminderTime(selected.reminderTime);
+    if (endDate && endDate < selected.startDate) setEndDate("");
+  };
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-xl" closeLabel={t("common.close")}>
@@ -119,6 +136,16 @@ export function TaskFormDialog({ open, onOpenChange, task, submitting, onSubmit 
               )}
             </FormField>
           </FormFieldRow>
+          <div className="grid gap-2" role="group" aria-label={t("tasks.timePresets")}>
+            <p className="text-xs font-medium text-muted-foreground">{t("tasks.timePresets")}</p>
+            <div className="flex flex-wrap gap-2">
+              {reminderPresets.map(({ value, label }) => (
+                <Button key={value} type="button" variant="outline" size="sm" disabled={submitting} onClick={() => applyReminderPreset(value)}>
+                  {t(label)}
+                </Button>
+              ))}
+            </div>
+          </div>
           {recurrenceType === "custom-weekly" ? (
             <fieldset className="grid gap-2">
               <legend className="text-sm font-medium">{t("tasks.selectWeekdays")}</legend>

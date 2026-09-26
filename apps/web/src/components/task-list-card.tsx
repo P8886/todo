@@ -12,6 +12,7 @@ import { cn } from "@/lib/utils";
 interface TaskListCardProps {
   task: ApiTask | ApiTaskOccurrence;
   occurrence?: ApiTaskOccurrence;
+  todayOccurrence?: ApiTaskOccurrence;
   busy?: boolean;
   onCompletedChange?: (completed: boolean) => void;
   onEdit?: () => void;
@@ -32,19 +33,26 @@ function minutesUntilReminder(task: ApiTask, occurrence: ApiTaskOccurrence, now:
   return Math.max(1, Math.ceil((nextReminderAt - now) / 60_000));
 }
 
-export function TaskListCard({ task, occurrence, busy, onCompletedChange, onEdit, onDelete }: TaskListCardProps) {
+function isTaskOverdue(task: ApiTask, occurrence: ApiTaskOccurrence, now: number): boolean {
+  return task.enabled && !occurrence.completed
+    && now > Date.parse(taskScheduleOccurrence(task, occurrence.occurrenceDate).scheduledInstantUtc);
+}
+
+export function TaskListCard({ task, occurrence, todayOccurrence, busy, onCompletedChange, onEdit, onDelete }: TaskListCardProps) {
   const { t, formatDateOnly } = useI18n();
   const [now, setNow] = useState(() => Date.now());
+  const statusOccurrence = occurrence ?? todayOccurrence;
   const isTodayOccurrence = occurrence ? occurrence.occurrenceDate === taskLocalDate(new Date(), task.timezone) : false;
   const recurrenceKey = `tasks.recurrence.${task.recurrenceType}` as MessageKey;
   useEffect(() => {
-    if (!occurrence || occurrence.completed || !task.enabled || taskLocalDate(new Date(), task.timezone) !== occurrence.occurrenceDate) return;
+    if (!statusOccurrence || statusOccurrence.completed || !task.enabled || taskLocalDate(new Date(), task.timezone) !== statusOccurrence.occurrenceDate) return;
     const timer = window.setInterval(() => setNow(Date.now()), 30_000);
     return () => window.clearInterval(timer);
-  }, [occurrence?.completed, occurrence?.occurrenceDate, task.enabled, task.timezone]);
+  }, [statusOccurrence, task.enabled, task.timezone]);
+  const isOverdue = statusOccurrence ? isTaskOverdue(task, statusOccurrence, now) : false;
   const reminderMinutes = occurrence ? minutesUntilReminder(task, occurrence, now) : null;
   return (
-    <article className={cn("rounded-xl border border-border bg-card p-4 shadow-card", !task.enabled && "opacity-65")}>
+    <article className={cn("rounded-xl border border-border bg-card p-4 shadow-card", isOverdue && "border-warning/50 bg-warning/5", !task.enabled && "opacity-65")}>
       <div className="flex items-start gap-3">
         {occurrence && onCompletedChange ? (
           <Checkbox
@@ -58,16 +66,19 @@ export function TaskListCard({ task, occurrence, busy, onCompletedChange, onEdit
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
             <h3 className={cn("font-medium text-foreground", occurrence?.completed && "text-muted-foreground line-through")}>{task.title}</h3>
+            {isOverdue ? <Badge variant="outline" className="border-warning/40 bg-warning/10 text-warning">{t("tasks.scheduledTimePassed")}</Badge> : null}
             {!task.enabled ? <Badge variant="secondary">{t("common.disabled")}</Badge> : null}
           </div>
           <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
-            <span className="inline-flex items-center gap-1.5"><BellRing className="h-3.5 w-3.5" />{task.reminderTime}</span>
+            <span className={cn("inline-flex items-center gap-1.5", isOverdue && "font-medium text-warning")}><BellRing className="h-3.5 w-3.5" />{task.reminderTime}</span>
             {occurrence && !isTodayOccurrence ? <span>{formatDateOnly(occurrence.occurrenceDate)}</span> : null}
             <span>{t(recurrenceKey)}</span>
             {task.repeatReminderEnabled ? <span>{t("tasks.repeatEveryMinutes", { minutes: task.repeatReminderIntervalMinutes })}</span> : null}
             {reminderMinutes !== null ? (
               <span className="font-medium text-primary">
-                {reminderMinutes === 0 ? t("tasks.reminderDueNow") : t("tasks.nextReminderInMinutes", { minutes: reminderMinutes })}
+                {reminderMinutes === 0
+                  ? t("tasks.reminderDueNow")
+                  : t(isOverdue ? "tasks.nextRepeatReminderInMinutes" : "tasks.nextReminderInMinutes", { minutes: reminderMinutes })}
               </span>
             ) : null}
             {occurrence?.completedAt ? <span>{t("tasks.completedAt", { time: new Date(occurrence.completedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) })}</span> : null}

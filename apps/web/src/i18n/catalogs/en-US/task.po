@@ -191,7 +191,7 @@ msgstr "Remind every {minutes} minutes until complete"
 #. js-lingui-explicit-id
 #: src/i18n/descriptors/task.ts:54
 msgid "tasks.nextReminderInMinutes"
-msgstr "Next reminder in {minutes} min"
+msgstr "Scheduled reminder in {minutes} min"
 
 #. js-lingui-explicit-id
 #: src/i18n/descriptors/task.ts:55
@@ -327,3 +327,43 @@ msgstr "Search title or notes..."
 #: src/i18n/descriptors/task.ts:66
 msgid "tasks.noSearchResults"
 msgstr "No matching to-dos found."
+
+#. js-lingui-explicit-id
+#: src/i18n/descriptors/task.ts:67
+msgid "tasks.nextRepeatReminderInMinutes"
+msgstr "Next repeat reminder in {minutes} min"
+
+#. js-lingui-explicit-id
+#: src/i18n/descriptors/task.ts:68
+msgid "tasks.scheduledTimePassed"
+msgstr "Scheduled time passed"
+
+#. js-lingui-explicit-id
+#: src/i18n/descriptors/task.ts:69
+msgid "tasks.timePresets"
+msgstr "Quick reminder time"
+
+#. js-lingui-explicit-id
+#: src/i18n/descriptors/task.ts:70
+msgid "tasks.timePreset.now"
+msgstr "Now"
+
+#. js-lingui-explicit-id
+#: src/i18n/descriptors/task.ts:71
+msgid "tasks.timePreset.fiveMinutes"
+msgstr "In 5 minutes"
+
+#. js-lingui-explicit-id
+#: src/i18n/descriptors/task.ts:72
+msgid "tasks.timePreset.tenMinutes"
+msgstr "In 10 minutes"
+
+#. js-lingui-explicit-id
+#: src/i18n/descriptors/task.ts:73
+msgid "tasks.timePreset.thirtyMinutes"
+msgstr "In 30 minutes"
+
+#. js-lingui-explicit-id
+#: src/i18n/descriptors/task.ts:74
+msgid "tasks.timePreset.tomorrowSameTime"
+msgstr "Tomorrow at this time"
