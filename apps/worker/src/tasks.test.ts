@@ -7,6 +7,7 @@ import type { Env, TaskRow } from "./types";
 import { applyImport } from "./import-export";
 import { taskBackupSchema } from "@renewlet/shared/schemas/tasks";
 import { readTaskBackup, taskImportStatements, importedTaskId } from "./task-backup";
+import { setTaskSubtaskCompleted } from "./task-subtasks";
 import { getTask, toApiTask, readTaskCompletions, completeTaskOccurrence, uncompleteTaskOccurrence, updateTask } from "./tasks";
 import { runScheduledTaskNotifications } from "./task-notifications";
 import * as taskSchedule from "@renewlet/shared/tasks";
@@ -133,6 +134,7 @@ describe("Cloudflare task storage", () => {
       notes: null,
       enabled: 1,
       show_in_calendar: 1,
+      subtasks_json: "[]",
       timezone: "Asia/Shanghai",
       reminder_time: "18:00",
       recurrence_type: "daily",
@@ -332,6 +334,7 @@ describe("task calendar visibility and early completion", () => {
     insertUser(database, "user-a");
     insertTask(database, "task-a", "user-a");
     database.exec(readFileSync(resolve(import.meta.dirname, "../migrations/0045_task_show_in_calendar.sql"), "utf8"));
+    database.exec(readFileSync(resolve(import.meta.dirname, "../migrations/0046_task_subtasks.sql"), "utf8"));
     const env = envForDatabase(database);
     expect(toApiTask((await getTask(env, "user-a", "task-a"))!).showInCalendar).toBe(true);
     await updateTask(new Request("https://example.test/api/app/tasks/task-a", {
@@ -364,5 +367,100 @@ describe("task calendar visibility and early completion", () => {
     database.prepare("UPDATE tasks SET recurrence_type = 'daily' WHERE id = 'task-a'").run();
     await uncompleteTaskOccurrence(request, env, "task-a", "2026-09-17");
     expect(database.prepare("SELECT COUNT(*) AS count FROM task_completions").get()?.["count"]).toBe(0);
+  });
+});
+
+
+describe("subtask check-ins", () => {
+  const children = Array.from({ length: 6 }, (_, index) => ({ id: `card-${index}`, title: `Test card ${index + 1}` }));
+  const request = new Request("https://example.test");
+  async function setup() {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-09-16T10:00:00Z"));
+    const database = migratedDatabase();
+    insertUser(database, "user-a");
+    insertTask(database, "task-a", "user-a");
+    const env = envForDatabase(database);
+    await updateTask(new Request("https://example.test", { method: "PATCH", body: JSON.stringify({ subtasks: children }) }), env, "task-a");
+    return { database, env };
+  }
+
+  it("automatically completes the parent, reopens it on uncheck, and supports parent select-all per date", async () => {
+    const { database, env } = await setup();
+    const parents = () => Number(database.prepare("SELECT COUNT(*) AS count FROM task_completions").get()?.["count"]);
+    for (const child of children.slice(0, 5)) await setTaskSubtaskCompleted(request, env, "task-a", child.id, "2026-09-16", true);
+    expect(parents()).toBe(0);
+    await setTaskSubtaskCompleted(request, env, "task-a", "card-5", "2026-09-16", true);
+    expect(parents()).toBe(1);
+    await setTaskSubtaskCompleted(request, env, "task-a", "card-5", "2026-09-16", false);
+    expect(parents()).toBe(0);
+    await completeTaskOccurrence(request, env, "task-a", "2026-09-16");
+    expect(parents()).toBe(1);
+    expect(database.prepare("SELECT COUNT(*) AS count FROM task_subtask_completions").get()?.["count"]).toBe(6);
+    await setTaskSubtaskCompleted(request, env, "task-a", "card-0", "2026-09-17", true);
+    expect(parents()).toBe(1);
+    await uncompleteTaskOccurrence(request, env, "task-a", "2026-09-16");
+    expect(parents()).toBe(0);
+    expect(database.prepare("SELECT subtask_id, occurrence_date FROM task_subtask_completions").all()).toEqual([{ subtask_id: "card-0", occurrence_date: "2026-09-17" }]);
+    await expect(setTaskSubtaskCompleted(request, env, "task-a", "missing", "2026-09-16", true)).rejects.toMatchObject({ status: 404 });
+    insertUser(database, "user-b");
+    insertTask(database, "other-task", "user-b");
+    await expect(setTaskSubtaskCompleted(request, env, "other-task", "card-0", "2026-09-16", true)).rejects.toMatchObject({ status: 404 });
+  });
+
+  it("keeps progress when renaming, reconciles additions/removals and round-trips partial progress", async () => {
+    const { env } = await setup();
+    await setTaskSubtaskCompleted(request, env, "task-a", "card-0", "2026-09-16", true);
+    const backup = await readTaskBackup(env, "user-a");
+    expect(backup.subtaskCompletions).toHaveLength(1);
+    await completeTaskOccurrence(request, env, "task-a", "2026-09-16");
+    await env.DB.batch(await taskImportStatements(env, "user-a", backup, "skip"));
+    expect((await readTaskBackup(env, "user-a")).subtaskCompletions).toHaveLength(6);
+    await env.DB.batch(await taskImportStatements(env, "user-a", backup, "replace"));
+    expect((await readTaskBackup(env, "user-a")).subtaskCompletions).toHaveLength(1);
+    expect((await readTaskBackup(env, "user-a")).completions).toHaveLength(0);
+    const patch = (subtasks: typeof children) => updateTask(new Request("https://example.test", { method: "PATCH", body: JSON.stringify({ subtasks }) }), env, "task-a");
+    await patch([{ id: "card-0", title: "Renamed card" }]);
+    expect((await readTaskBackup(env, "user-a")).completions).toHaveLength(1);
+    await patch([{ id: "card-0", title: "Renamed card" }, { id: "new-card", title: "New card" }]);
+    expect((await readTaskBackup(env, "user-a")).completions).toHaveLength(0);
+    expect(taskBackupSchema.safeParse({ ...backup, subtaskCompletions: [{ ...backup.subtaskCompletions[0], subtaskId: "missing" }] }).success).toBe(false);
+    expect(taskBackupSchema.parse({ tasks: backup.tasks.map(({ subtasks, ...task }) => task), completions: [] }).subtaskCompletions).toEqual([]);
+  });
+
+  it("rolls back the child check-in if automatic parent completion fails", async () => {
+    const { database, env } = await setup();
+    for (const child of children.slice(0, 5)) await setTaskSubtaskCompleted(request, env, "task-a", child.id, "2026-09-16", true);
+    database.exec("CREATE TRIGGER fail_parent BEFORE INSERT ON task_completions BEGIN SELECT RAISE(ABORT, 'parent failure'); END");
+    await expect(setTaskSubtaskCompleted(request, env, "task-a", "card-5", "2026-09-16", true)).rejects.toThrow("parent failure");
+    expect((await readTaskBackup(env, "user-a")).subtaskCompletions).toHaveLength(5);
+  });
+
+  it("keeps past completion history when adding a new subtask", async () => {
+    const { env } = await setup();
+    await completeTaskOccurrence(request, env, "task-a", "2026-09-16");
+    vi.setSystemTime(new Date("2026-09-17T10:00:00Z"));
+    await updateTask(new Request("https://example.test", { method: "PATCH", body: JSON.stringify({
+      subtasks: [...children, { id: "new-card", title: "New card" }],
+    }) }), env, "task-a");
+    expect((await readTaskBackup(env, "user-a")).completions.map((item) => item.occurrenceDate)).toEqual(["2026-09-16"]);
+  });
+
+  it("notifies only unfinished children and stops after the final check-in", async () => {
+    const { database, env } = await setup();
+    const settings = createDefaultAppSettings();
+    settings.timezone = "Asia/Shanghai";
+    settings.enabledChannels = ["webhook"];
+    database.prepare("INSERT INTO settings (user_id, settings_json, created_at, updated_at) VALUES (?, ?, ?, ?)")
+      .run("user-a", JSON.stringify(settings), "2026-09-16T00:00:00Z", "2026-09-16T00:00:00Z");
+    channelMocks.sendChannels.mockResolvedValue({ attempted: ["webhook"], succeeded: ["webhook"], failed: [] });
+    await setTaskSubtaskCompleted(request, env, "task-a", "card-0", "2026-09-16", true);
+    await runScheduledTaskNotifications(env, new Date("2026-09-16T10:00:30Z"));
+    const content = channelMocks.sendChannels.mock.calls[0]?.[3].content as string;
+    expect(content).not.toContain("Test card 1");
+    for (const child of children.slice(1)) expect(content).toContain(child.title);
+    await completeTaskOccurrence(request, env, "task-a", "2026-09-16");
+    await runScheduledTaskNotifications(env, new Date("2026-09-16T10:30:30Z"));
+    expect(channelMocks.sendChannels).toHaveBeenCalledTimes(1);
   });
 });

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { BellRing, Pencil, Trash2 } from "lucide-react";
 import type { ApiTask, ApiTaskOccurrence } from "@renewlet/shared/schemas/tasks";
 import { getTaskReminderDecision, taskLocalDate, taskScheduleOccurrence } from "@renewlet/shared/tasks";
+import { TaskSubtaskChecklist } from "@/components/task-subtask-checklist";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -85,6 +86,21 @@ export function TaskListCard({ task, occurrence, todayOccurrence, busy, onComple
             {!occurrence && task.nextOccurrenceDate ? <span>{t("tasks.nextOccurrence", { date: formatDateOnly(task.nextOccurrenceDate) })}</span> : null}
           </div>
           {task.notes ? <p className="mt-2 line-clamp-2 text-sm text-muted-foreground">{task.notes}</p> : null}
+          {task.subtasks.length > 0 && !statusOccurrence ? (
+            <details className="mt-3 rounded-md border border-border p-3">
+              <summary className="cursor-pointer text-sm font-medium">{t("tasks.subtasks")}</summary>
+              <ul className="mt-3 grid gap-2 text-sm">
+                {task.subtasks.map((item) => <li key={item.id}>{item.title}</li>)}
+              </ul>
+            </details>
+          ) : null}
+          {task.subtasks.length > 0 && statusOccurrence ? (
+            <TaskSubtaskChecklist
+              task={task}
+              occurrenceDate={statusOccurrence.occurrenceDate}
+              disabled={busy === true || statusOccurrence.occurrenceDate !== taskLocalDate(new Date(), task.timezone)}
+            />
+          ) : null}
         </div>
         {onEdit || onDelete ? (
           <div className="flex shrink-0 gap-1">

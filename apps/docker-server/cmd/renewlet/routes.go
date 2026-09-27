@@ -360,12 +360,16 @@ func registerRoutes(app core.App, router *router.Router[*core.RequestEvent]) []a
 	auth.POST("/tasks", func(e *core.RequestEvent) error { return handleTaskCreate(app, e) })
 	// Task 静态子路由必须先于 {id}，避免 today/completions 被解释为任务 ID。
 	auth.GET("/tasks/today", func(e *core.RequestEvent) error { return handleTodayTasks(app, e) })
+	auth.GET("/tasks/subtask-completions", func(e *core.RequestEvent) error { return handleTaskSubtaskCompletions(app, e) })
+	auth.PUT("/tasks/{id}/subtasks/{subtaskId}/completions/{occurrenceDate}", func(e *core.RequestEvent) error { return handleTaskSubtaskCompleted(app, e, true) })
+	auth.DELETE("/tasks/{id}/subtasks/{subtaskId}/completions/{occurrenceDate}", func(e *core.RequestEvent) error { return handleTaskSubtaskCompleted(app, e, false) })
 	auth.GET("/tasks/completions", func(e *core.RequestEvent) error { return handleTaskCompletions(app, e) })
 	auth.PUT("/tasks/{id}/completions/{occurrenceDate}", func(e *core.RequestEvent) error { return handleTaskComplete(app, e) })
 	auth.DELETE("/tasks/{id}/completions/{occurrenceDate}", func(e *core.RequestEvent) error { return handleTaskUncomplete(app, e) })
 	auth.GET("/tasks/{id}", func(e *core.RequestEvent) error { return handleTaskRead(app, e) })
 	auth.PATCH("/tasks/{id}", func(e *core.RequestEvent) error { return handleTaskUpdate(app, e) })
 	auth.DELETE("/tasks/{id}", func(e *core.RequestEvent) error { return handleTaskDelete(app, e) })
+	auth.POST("/subscriptions/bulk-public-visibility", func(e *core.RequestEvent) error { return handleBulkPublicVisibility(app, e) })
 	// 静态集合路由必须先于 {id} 详情路由注册，防止 index/analytics/calendar-feeds/facets/export 被解释成订阅 ID。
 	auth.GET("/subscriptions/index", func(e *core.RequestEvent) error { return handleSubscriptionsIndex(app, e) })
 	auth.GET("/subscriptions/analytics", func(e *core.RequestEvent) error { return handleSubscriptionsAnalytics(app, e) })

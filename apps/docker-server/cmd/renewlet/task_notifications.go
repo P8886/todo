@@ -109,6 +109,16 @@ func processTaskNotification(app core.App, candidate *core.Record, options notif
 	if err != nil {
 		return err
 	}
+	if latest != nil {
+		unfinished, err := unfinishedTaskSubtasks(app, latest, schedule.ScheduledLocalDate)
+		if err != nil {
+			return err
+		}
+		if len(taskSubtasksFromRecord(latest)) > 0 && len(unfinished) == 0 {
+			skipReason = "task_completed"
+		}
+		due = buildTaskNotification(taskAPIFromRecord(latest, options.Now), repeatIndex, options.Now, contentLocale, unfinished...)
+	}
 	if skipReason != "" {
 		if latest != nil {
 			due = buildTaskNotification(taskAPIFromRecord(latest, options.Now), repeatIndex, options.Now, contentLocale)
@@ -194,19 +204,26 @@ func taskNotificationSkipReason(app core.App, userID, taskID, occurrenceDate str
 	return "", record, nil
 }
 
-func buildTaskNotification(task taskAPI, repeatIndex int, now time.Time, locale appLocale) notificationMessage {
+func buildTaskNotification(task taskAPI, repeatIndex int, now time.Time, locale appLocale, unfinished ...string) notificationMessage {
 	titleKey := "task.notification.title"
 	if repeatIndex > 0 {
 		titleKey = "task.notification.repeatTitle"
 	}
+	content := []string{
+		task.Title,
+		"",
+		serverFormat(locale, "task.notification.plannedTime", map[string]interface{}{"time": task.ReminderTime}),
+		serverText(locale, "task.notification.status"),
+	}
+	if len(unfinished) > 0 {
+		content = append(content, "", serverText(locale, "task.notification.unfinishedSubtasks"))
+		for _, title := range unfinished {
+			content = append(content, "- " + title)
+		}
+	}
 	return notificationMessage{
 		Title: serverText(locale, titleKey),
-		Content: strings.Join([]string{
-			task.Title,
-			"",
-			serverFormat(locale, "task.notification.plannedTime", map[string]interface{}{"time": task.ReminderTime}),
-			serverText(locale, "task.notification.status"),
-		}, "\n"),
+		Content: strings.Join(content, "\n"),
 		Timestamp:  formatNotificationTime(now, task.Timezone),
 		Items:      []notificationContentItem{},
 		HasPayload: true,

@@ -13,11 +13,19 @@ const recurrenceConfigSchema = z.object({
   weekdays: z.array(z.number().int().min(1).max(7)).max(7).refine((values) => new Set(values).size === values.length),
 }).strict();
 
+export const taskSubtaskSchema = z.object({
+  id: z.string().min(1).max(256),
+  title: z.string().trim().min(1).max(160),
+}).strict();
+const taskSubtasksSchema = z.array(taskSubtaskSchema)
+  .refine((items) => new Set(items.map((item) => item.id)).size === items.length, "Duplicate subtask id");
+
 const taskWriteShape = {
   title: z.string().trim().min(1).max(160),
   notes: z.string().max(5_000).nullable().optional(),
   enabled: z.boolean(),
   showInCalendar: z.boolean(),
+  subtasks: taskSubtasksSchema,
   reminderTime: localTimeSchema,
   recurrenceType: z.enum(TASK_RECURRENCE_TYPES),
   recurrenceConfig: recurrenceConfigSchema,
@@ -38,7 +46,7 @@ function taskRecurrenceConfigIsValid(value: {
   return value.recurrenceType !== "custom-weekly" || Boolean(value.recurrenceConfig?.weekdays.length);
 }
 
-export const taskCreateBodySchema = z.object({ ...taskWriteShape, showInCalendar: z.boolean().default(true) }).strict()
+export const taskCreateBodySchema = z.object({ ...taskWriteShape, showInCalendar: z.boolean().default(true), subtasks: taskSubtasksSchema.default([]) }).strict()
   .refine(taskDatesAreValid, { path: ["endDate"], message: "End date must not be before start date" })
   .refine(taskRecurrenceConfigIsValid, { path: ["recurrenceConfig", "weekdays"], message: "Select at least one weekday" });
 
@@ -56,6 +64,7 @@ export const apiTaskSchema = z.object({
   notes: z.string().optional(),
   enabled: z.boolean(),
   showInCalendar: z.boolean(),
+  subtasks: taskSubtasksSchema,
   timezone: z.string().min(1),
   reminderTime: localTimeSchema,
   recurrenceType: z.enum(TASK_RECURRENCE_TYPES),
@@ -84,7 +93,12 @@ export const apiTaskCompletionSchema = z.object({
   createdAt: z.string(),
 }).strict();
 
+export const apiTaskSubtaskCompletionSchema = apiTaskCompletionSchema.omit({ title: true }).extend({
+  subtaskId: z.string().min(1).max(256),
+}).strict();
+
 const backupTaskSchema = apiTaskSchema.extend({
+  subtasks: taskSubtasksSchema.default([]),
   showInCalendar: z.boolean().default(true),
   id: z.string().min(1).max(256),
   title: taskWriteShape.title,
@@ -95,9 +109,13 @@ const backupTaskSchema = apiTaskSchema.extend({
 }).refine(taskDatesAreValid, "Invalid task dates")
   .refine(taskRecurrenceConfigIsValid, "Invalid task recurrence");
 
-/** Optional in legacy exports; when present, both arrays form one recoverable snapshot. */
+/** Optional in legacy exports; when present, task definitions and completion arrays form one recoverable snapshot. */
 export const taskBackupSchema = z.object({
   tasks: z.array(backupTaskSchema),
+  subtaskCompletions: z.array(apiTaskSubtaskCompletionSchema.extend({
+    completedAt: z.iso.datetime({ offset: true }),
+    createdAt: z.iso.datetime({ offset: true }),
+  })).default([]),
   completions: z.array(apiTaskCompletionSchema.extend({
     completedAt: z.iso.datetime({ offset: true }),
     createdAt: z.iso.datetime({ offset: true }),
@@ -107,6 +125,15 @@ export const taskBackupSchema = z.object({
   for (const task of backup.tasks) {
     if (ids.has(task.id)) context.addIssue({ code: "custom", message: "Duplicate task id" });
     ids.add(task.id);
+  }
+  const subtaskIds = new Map(backup.tasks.map((task) => [task.id, new Set(task.subtasks.map((item) => item.id))]));
+  const subtaskOccurrences = new Set<string>();
+  for (const completion of backup.subtaskCompletions) {
+    const key = JSON.stringify([completion.taskId, completion.subtaskId, completion.occurrenceDate]);
+    if (!subtaskIds.get(completion.taskId)?.has(completion.subtaskId) || subtaskOccurrences.has(key)) {
+      context.addIssue({ code: "custom", message: "Invalid subtask completion reference" });
+    }
+    subtaskOccurrences.add(key);
   }
   const occurrences = new Set<string>();
   for (const completion of backup.completions) {
@@ -125,6 +152,9 @@ export const taskOccurrencesPayloadSchema = z.object({ tasks: z.array(apiTaskOcc
 export const taskCompletionsPayloadSchema = z.object({ completions: z.array(apiTaskCompletionSchema) }).strict();
 export const taskCompletionPayloadSchema = z.object({ completion: apiTaskCompletionSchema }).strict();
 
+export const taskSubtaskCompletionsPayloadSchema = z.object({ completions: z.array(apiTaskSubtaskCompletionSchema) }).strict();
+export const taskSubtaskCompletionsResponseSchema = apiSuccessResponseSchema(taskSubtaskCompletionsPayloadSchema);
+
 export const taskResponseSchema = apiSuccessResponseSchema(taskPayloadSchema);
 export const tasksResponseSchema = apiSuccessResponseSchema(tasksPayloadSchema);
 export const taskOccurrencesResponseSchema = apiSuccessResponseSchema(taskOccurrencesPayloadSchema);
@@ -132,6 +162,8 @@ export const taskCompletionsResponseSchema = apiSuccessResponseSchema(taskComple
 export const taskCompletionResponseSchema = apiSuccessResponseSchema(taskCompletionPayloadSchema);
 export const taskDeleteResponseSchema = okResponseSchema;
 
+export type TaskSubtask = z.infer<typeof taskSubtaskSchema>;
+export type ApiTaskSubtaskCompletion = z.infer<typeof apiTaskSubtaskCompletionSchema>;
 export type TaskRecurrenceType = typeof TASK_RECURRENCE_TYPES[number];
 export type TaskCreateBody = z.infer<typeof taskCreateBodySchema>;
 export type TaskUpdateBody = z.infer<typeof taskUpdateBodySchema>;

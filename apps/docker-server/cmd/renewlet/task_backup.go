@@ -16,11 +16,12 @@ import (
 )
 
 type taskBackup struct {
+	SubtaskCompletions []taskSubtaskCompletionAPI `json:"subtaskCompletions"`
 	Tasks       []taskAPI           `json:"tasks"`
 	Completions []taskCompletionAPI `json:"completions"`
 }
 
-// Backups created before the calendar switch keep tasks visible by default.
+// Legacy backups keep tasks visible and start with empty subtask lists.
 func (backup *taskBackup) UnmarshalJSON(data []byte) error {
 	type backupAlias taskBackup
 	var raw struct {
@@ -29,11 +30,12 @@ func (backup *taskBackup) UnmarshalJSON(data []byte) error {
 	if err := json.Unmarshal(data, &raw); err != nil {
 		return err
 	}
-	value := backupAlias{}
+	value := backupAlias{SubtaskCompletions: []taskSubtaskCompletionAPI{}}
 	if raw.Tasks != nil {
 		value.Tasks = make([]taskAPI, len(raw.Tasks))
 		for i := range value.Tasks {
 			value.Tasks[i].ShowInCalendar = true
+			value.Tasks[i].Subtasks = []taskSubtask{}
 		}
 	}
 	decoder := json.NewDecoder(bytes.NewReader(data))
@@ -46,7 +48,7 @@ func (backup *taskBackup) UnmarshalJSON(data []byte) error {
 }
 
 func readTaskBackup(app core.App, userID string) (taskBackup, error) {
-	result := taskBackup{Tasks: []taskAPI{}, Completions: []taskCompletionAPI{}}
+	result := taskBackup{Tasks: []taskAPI{}, Completions: []taskCompletionAPI{}, SubtaskCompletions: []taskSubtaskCompletionAPI{}}
 	err := app.RunInTransaction(func(tx core.App) error {
 		tasks, err := tx.FindRecordsByFilter("tasks", "user = {:user}", "id", 0, 0, dbx.Params{"user": userID})
 		if err != nil {
@@ -68,6 +70,13 @@ func readTaskBackup(app core.App, userID string) (taskBackup, error) {
 			}
 			result.Completions = append(result.Completions, taskCompletionAPIFromRecord(completion, title))
 		}
+		children, err := tx.FindRecordsByFilter("task_subtask_completions", "user = {:user}", "id", 0, 0, dbx.Params{"user": userID})
+		if err != nil {
+			return err
+		}
+		for _, child := range children {
+			result.SubtaskCompletions = append(result.SubtaskCompletions, taskSubtaskCompletionFromRecord(child))
+		}
 		return nil
 	})
 	return result, err
@@ -77,7 +86,7 @@ func validateTaskBackup(backup *taskBackup) error {
 	if backup == nil {
 		return nil
 	}
-	if backup.Tasks == nil || backup.Completions == nil {
+	if backup.Tasks == nil || backup.Completions == nil || backup.SubtaskCompletions == nil {
 		return errors.New("TASK_BACKUP_ARRAYS_REQUIRED")
 	}
 	ids := map[string]bool{}
@@ -86,6 +95,12 @@ func validateTaskBackup(backup *taskBackup) error {
 			return errors.New("TASK_BACKUP_ID_INVALID")
 		}
 		ids[task.ID] = true
+		if task.Subtasks == nil {
+			return errors.New("TASK_SUBTASKS_REQUIRED")
+		}
+		if err := validateTaskSubtasks(task.Subtasks); err != nil {
+			return err
+		}
 		if strings.TrimSpace(task.Title) == "" || utf8.RuneCountInString(task.Title) > 160 ||
 			(task.Notes != nil && utf8.RuneCountInString(*task.Notes) > 5000) ||
 			!isValidDateOnly(task.StartDate) || !isValidLocalTime(task.ReminderTime) || !validTaskRecurrenceType(task.RecurrenceType) ||
@@ -115,6 +130,28 @@ func validateTaskBackup(backup *taskBackup) error {
 			return err
 		}
 		if _, err := time.Parse(time.RFC3339Nano, task.UpdatedAt); err != nil {
+			return err
+		}
+	}
+	childIDs := map[string]map[string]bool{}
+	for _, task := range backup.Tasks {
+		childIDs[task.ID] = map[string]bool{}
+		for _, child := range task.Subtasks {
+			childIDs[task.ID][child.ID] = true
+		}
+	}
+	childOccurrences := map[string]bool{}
+	for _, completion := range backup.SubtaskCompletions {
+		keyBytes, _ := json.Marshal([]string{completion.TaskID, completion.SubtaskID, completion.OccurrenceDate})
+		key := string(keyBytes)
+		if !childIDs[completion.TaskID][completion.SubtaskID] || childOccurrences[key] || !isValidDateOnly(completion.OccurrenceDate) {
+			return errors.New("TASK_SUBTASK_COMPLETION_INVALID")
+		}
+		childOccurrences[key] = true
+		if _, err := time.Parse(time.RFC3339Nano, completion.CompletedAt); err != nil {
+			return err
+		}
+		if _, err := time.Parse(time.RFC3339Nano, completion.CreatedAt); err != nil {
 			return err
 		}
 	}
@@ -184,6 +221,7 @@ func applyImportedTasks(app core.App, userID string, backup *taskBackup, mode st
 		record.Set("notes", task.Notes)
 		record.Set("enabled", task.Enabled)
 		record.Set("showInCalendar", task.ShowInCalendar)
+		record.Set("subtasks", task.Subtasks)
 		record.Set("timezone", task.Timezone)
 		record.Set("reminderTime", task.ReminderTime)
 		record.Set("recurrenceType", task.RecurrenceType)
@@ -206,7 +244,31 @@ func applyImportedTasks(app core.App, userID string, backup *taskBackup, mode st
 		if _, err := app.DB().NewQuery("DELETE FROM task_completions WHERE user = {:user} AND task = {:task}").Bind(dbx.Params{"user": userID, "task": id}).Execute(); err != nil {
 			return err
 		}
+		if _, err := app.DB().NewQuery("DELETE FROM task_subtask_completions WHERE user = {:user} AND task = {:task}").Bind(dbx.Params{"user": userID, "task": id}).Execute(); err != nil {
+			return err
+		}
 		mapping[task.ID] = id
+	}
+	childCollection, err := app.FindCollectionByNameOrId("task_subtask_completions")
+	if err != nil {
+		return err
+	}
+	for _, completion := range backup.SubtaskCompletions {
+		id, ok := mapping[completion.TaskID]
+		if !ok {
+			continue
+		}
+		record := core.NewRecord(childCollection)
+		record.Set("user", userID)
+		record.Set("task", id)
+		record.Set("subtaskId", completion.SubtaskID)
+		record.Set("occurrenceDate", completion.OccurrenceDate)
+		record.Set("completedAt", completion.CompletedAt)
+		createdAt, _ := types.ParseDateTime(completion.CreatedAt)
+		record.SetRaw("created", createdAt)
+		if err := app.Save(record); err != nil {
+			return err
+		}
 	}
 	for _, completion := range backup.Completions {
 		id, ok := mapping[completion.TaskID]

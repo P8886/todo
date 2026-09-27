@@ -16,6 +16,7 @@ func ensureTasksCollection(app core.App, users *core.Collection) error {
 			&core.TextField{Name: "notes", Max: 5000},
 			&core.BoolField{Name: "enabled"},
 			&core.BoolField{Name: "showInCalendar"},
+			&core.JSONField{Name: "subtasks"},
 			&core.TextField{Name: "timezone", Required: true, Max: 128},
 			&core.TextField{Name: "reminderTime", Required: true, Max: 5, Pattern: `^([01]\d|2[0-3]):[0-5]\d$`},
 			&core.SelectField{Name: "recurrenceType", Required: true, Values: []string{"none", "daily", "weekdays", "weekly", "monthly", "custom-weekly"}},

@@ -21,7 +21,7 @@ func TestTaskBackupRoundTripAndConflicts(t *testing.T) {
 	task.Notes = &notes
 	task.CreatedAt = "2025-01-01T00:00:00Z"
 	task.UpdatedAt = task.CreatedAt
-	backup := taskBackup{Tasks: []taskAPI{task}, Completions: []taskCompletionAPI{}}
+	backup := taskBackup{SubtaskCompletions: []taskSubtaskCompletionAPI{}, Tasks: []taskAPI{task}, Completions: []taskCompletionAPI{}}
 	for i := 0; i < 501; i++ {
 		date := time.Date(2025, 1, 1+i, 0, 0, 0, 0, time.UTC)
 		backup.Completions = append(backup.Completions, taskCompletionAPI{ID: fmt.Sprint(i), TaskID: task.ID, Title: task.Title,
@@ -104,7 +104,7 @@ func TestTaskBackupRoundTripAndConflicts(t *testing.T) {
 }
 
 func TestTaskBackupRejectsInvalidReferences(t *testing.T) {
-	backup := taskBackup{Tasks: []taskAPI{}, Completions: []taskCompletionAPI{{TaskID: "missing", OccurrenceDate: "2026-01-01"}}}
+	backup := taskBackup{SubtaskCompletions: []taskSubtaskCompletionAPI{}, Tasks: []taskAPI{}, Completions: []taskCompletionAPI{{TaskID: "missing", OccurrenceDate: "2026-01-01"}}}
 	if validateTaskBackup(&backup) == nil {
 		t.Fatal("accepted orphan completion")
 	}

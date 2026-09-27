@@ -15,6 +15,7 @@ const body: TaskCreateBody = {
   notes: null,
   enabled: true,
   showInCalendar: true,
+  subtasks: [],
   reminderTime: "18:00",
   recurrenceType: "daily",
   recurrenceConfig: { weekdays: [] },

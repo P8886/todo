@@ -33,6 +33,7 @@ var schemaAutodateCollections = []string{
 	"subscriptions",
 	"tasks",
 	"task_completions",
+	"task_subtask_completions",
 	"subscription_scheduler_states",
 	"settings",
 	"custom_configs",
@@ -82,6 +83,9 @@ func ensureCollectionsSchema(app core.App) error {
 		return err
 	}
 	if err := ensureTasksCollection(app, users); err != nil {
+		return err
+	}
+	if err := ensureTaskSubtaskCompletionsCollection(app, users); err != nil {
 		return err
 	}
 	if err := ensureTaskCompletionsCollection(app, users); err != nil {
@@ -613,6 +617,12 @@ func ensurePublicStatusPagesCollection(app core.App, users *core.Collection) err
 			return err
 		}
 		if err := upsertField(c, &core.BoolField{Name: "showPrices"}); err != nil {
+			return err
+		}
+		if err := upsertField(c, &core.BoolField{Name: "hideExpired"}); err != nil {
+			return err
+		}
+		if err := upsertField(c, &core.BoolField{Name: "hideLifetime"}); err != nil {
 			return err
 		}
 		if err := ensureAutodates(c); err != nil {

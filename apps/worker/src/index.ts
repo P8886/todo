@@ -1,3 +1,5 @@
+import { readTaskSubtaskCompletions, setTaskSubtaskCompleted } from "./task-subtasks";
+import { bulkUpdatePublicVisibility } from "./subscription-public-visibility";
 import { healthPayloadSchema } from "@renewlet/shared/schemas/app";
 import { Hono, type Context } from "hono";
 import {
@@ -273,6 +275,7 @@ defineRoute(subscriptionRoutes, "/", {
   GET: (context) => readSubscriptions(context.req.raw, context.env),
   POST: (context) => createSubscription(context.req.raw, context.env),
 });
+defineRoute(subscriptionRoutes, "/bulk-public-visibility", { POST: (context) => bulkUpdatePublicVisibility(context.req.raw, context.env) });
 // 集合静态路由先于 /:id 注册，避免 Hono 把 index/analytics/calendar-feeds/facets/export 当作订阅 ID。
 defineRoute(subscriptionRoutes, "/index", { GET: (context) => readSubscriptionIndex(context.req.raw, context.env) });
 defineRoute(subscriptionRoutes, "/analytics", { GET: (context) => readSubscriptionAnalytics(context.req.raw, context.env) });
@@ -302,6 +305,11 @@ defineRoute(subscriptionRoutes, "/:id", {
 app.route("/api/app/subscriptions", subscriptionRoutes);
 
 const taskRoutes = newAppRouter();
+defineRoute(taskRoutes, "/subtask-completions", { GET: (context) => readTaskSubtaskCompletions(context.req.raw, context.env) });
+defineRoute(taskRoutes, "/:id/subtasks/:subtaskId/completions/:occurrenceDate", {
+  PUT: (context) => setTaskSubtaskCompleted(context.req.raw, context.env, routeParam(context, "id"), routeParam(context, "subtaskId"), routeParam(context, "occurrenceDate"), true),
+  DELETE: (context) => setTaskSubtaskCompleted(context.req.raw, context.env, routeParam(context, "id"), routeParam(context, "subtaskId"), routeParam(context, "occurrenceDate"), false),
+});
 defineRoute(taskRoutes, "/", {
   GET: (context) => readTasks(context.req.raw, context.env),
   POST: (context) => createTask(context.req.raw, context.env),

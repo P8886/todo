@@ -22,6 +22,7 @@ const calendarTask: ApiTask = {
   notes: "",
   enabled: true,
   showInCalendar: true,
+  subtasks: [],
   timezone: "Asia/Shanghai",
   reminderTime: "09:00",
   recurrenceType: "none",

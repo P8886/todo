@@ -23,6 +23,7 @@ type taskRecurrenceConfig struct {
 }
 
 type taskWriteRequest struct {
+	Subtasks                      optionalJSONField[[]taskSubtask]        `json:"subtasks"`
 	ShowInCalendar                optionalJSONField[bool]                 `json:"showInCalendar"`
 	Title                         optionalJSONField[string]               `json:"title"`
 	Notes                         optionalJSONField[string]               `json:"notes"`
@@ -57,6 +58,7 @@ type taskCompletionResponse struct {
 }
 
 type taskAPI struct {
+	Subtasks                      []taskSubtask        `json:"subtasks"`
 	ShowInCalendar                bool                 `json:"showInCalendar"`
 	ID                            string               `json:"id"`
 	Title                         string               `json:"title"`
@@ -150,7 +152,15 @@ func handleTaskUpdate(app core.App, e *core.RequestEvent) error {
 	if err := applyTaskWrite(record, body, false); err != nil {
 		return e.BadRequestError(validationErrorMessage(locale, "common.invalidRequestBody", err), err)
 	}
-	if err := app.Save(record); err != nil {
+	if err := app.RunInTransaction(func(tx core.App) error {
+		if err := tx.Save(record); err != nil {
+			return err
+		}
+		if body.Subtasks.Set {
+			return reconcileTaskSubtasks(tx, record, time.Now().UTC())
+		}
+		return nil
+	}); err != nil {
 		return e.BadRequestError(validationErrorMessage(locale, "common.invalidRequestBody", err), err)
 	}
 	return apiSuccessJSON(e, http.StatusOK, taskResponse{Task: taskAPIFromRecord(record, time.Now().UTC())})
@@ -210,64 +220,66 @@ func handleTaskCompletions(app core.App, e *core.RequestEvent) error {
 }
 
 func handleTaskComplete(app core.App, e *core.RequestEvent) error {
-	locale := requestLocale(e.Request)
-	task, err := findOwnedTask(app, e.Auth.Id, e.Request.PathValue("id"))
-	if err != nil {
-		return e.NotFoundError(serverText(locale, "common.notFound"), err)
-	}
-	occurrenceDate := e.Request.PathValue("occurrenceDate")
-	now := time.Now().UTC()
-	if !taskOccurrenceIsCompletable(taskAPIFromRecord(task, now), occurrenceDate, now) {
-		return e.BadRequestError(serverText(locale, "common.invalidRequestParameters"), nil)
-	}
-	completion, err := findTaskCompletion(app, e.Auth.Id, task.Id, occurrenceDate)
-	if err != nil && !errors.Is(err, sql.ErrNoRows) {
-		return e.InternalServerError(serverText(locale, "common.internalError"), err)
-	}
-	if completion == nil {
-		collection, findErr := app.FindCollectionByNameOrId("task_completions")
-		if findErr != nil {
-			return e.InternalServerError(serverText(locale, "common.internalError"), findErr)
-		}
-		completion = core.NewRecord(collection)
-		completion.Set("task", task.Id)
-		completion.Set("user", e.Auth.Id)
-		completion.Set("occurrenceDate", occurrenceDate)
-		completion.Set("completedAt", now.Format(time.RFC3339Nano))
-		if err := app.Save(completion); err != nil {
-			if existing, existingErr := findTaskCompletion(app, e.Auth.Id, task.Id, occurrenceDate); existingErr == nil {
-				completion = existing
-			} else {
-				return e.InternalServerError(serverText(locale, "common.internalError"), err)
-			}
-		}
-	}
-	return apiSuccessJSON(e, http.StatusOK, taskCompletionResponse{Completion: taskCompletionAPIFromRecord(completion, task.GetString("title"))})
+	return handleTaskParentCompletion(app, e, true)
 }
 
 func handleTaskUncomplete(app core.App, e *core.RequestEvent) error {
+	return handleTaskParentCompletion(app, e, false)
+}
+
+func handleTaskParentCompletion(app core.App, e *core.RequestEvent, completed bool) error {
 	locale := requestLocale(e.Request)
 	task, err := findOwnedTask(app, e.Auth.Id, e.Request.PathValue("id"))
 	if err != nil {
 		return e.NotFoundError(serverText(locale, "common.notFound"), err)
 	}
+	date := e.Request.PathValue("occurrenceDate")
 	now := time.Now().UTC()
-	occurrenceDate := e.Request.PathValue("occurrenceDate")
-	if !taskOccurrenceIsCompletable(taskAPIFromRecord(task, now), occurrenceDate, now) {
+	if !taskOccurrenceIsCompletable(taskAPIFromRecord(task, now), date, now) {
 		return e.BadRequestError(serverText(locale, "common.invalidRequestParameters"), nil)
 	}
-	completion, err := findTaskCompletion(app, e.Auth.Id, task.Id, occurrenceDate)
-	if err == nil && completion != nil {
-		if err := app.Delete(completion); err != nil {
-			return e.InternalServerError(serverText(locale, "common.internalError"), err)
+	var completion *core.Record
+	err = app.RunInTransaction(func(tx core.App) error {
+		current, err := findOwnedTask(tx, e.Auth.Id, task.Id)
+		if err != nil {
+			return err
 		}
-	} else if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		completion, err = setTaskParentCompletion(tx, current, date, completed, now)
+		if err != nil {
+			return err
+		}
+		for _, child := range taskSubtasksFromRecord(current) {
+			if err := setTaskSubtaskCompletion(tx, current, child.ID, date, completed, now); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	if err != nil {
 		return e.InternalServerError(serverText(locale, "common.internalError"), err)
+	}
+	if completed {
+		return apiSuccessJSON(e, http.StatusOK, taskCompletionResponse{Completion: taskCompletionAPIFromRecord(completion, task.GetString("title"))})
 	}
 	return apiEmptySuccessJSON(e, http.StatusOK)
 }
 
 func applyTaskWrite(record *core.Record, body taskWriteRequest, create bool) error {
+	if create {
+		record.Set("subtasks", []taskSubtask{})
+	}
+	if body.Subtasks.Set {
+		if body.Subtasks.Null || body.Subtasks.Value == nil {
+			return errors.New("TASK_SUBTASKS_REQUIRED")
+		}
+		for i := range body.Subtasks.Value {
+			body.Subtasks.Value[i].Title = strings.TrimSpace(body.Subtasks.Value[i].Title)
+		}
+		if err := validateTaskSubtasks(body.Subtasks.Value); err != nil {
+			return err
+		}
+		record.Set("subtasks", body.Subtasks.Value)
+	}
 	if create {
 		record.Set("showInCalendar", true)
 	}
@@ -336,7 +348,7 @@ func validateTaskRecord(record *core.Record) error {
 }
 
 func taskWriteRequestEmpty(body taskWriteRequest) bool {
-	return !body.ShowInCalendar.Set && !body.Title.Set && !body.Notes.Set && !body.Enabled.Set && !body.ReminderTime.Set &&
+	return !body.Subtasks.Set && !body.ShowInCalendar.Set && !body.Title.Set && !body.Notes.Set && !body.Enabled.Set && !body.ReminderTime.Set &&
 		!body.RecurrenceType.Set && !body.RecurrenceConfig.Set && !body.RepeatReminderEnabled.Set &&
 		!body.RepeatReminderIntervalMinutes.Set && !body.StartDate.Set && !body.EndDate.Set
 }
@@ -355,6 +367,7 @@ func findTaskCompletion(app core.App, userID, taskID, occurrenceDate string) (*c
 
 func taskAPIFromRecord(record *core.Record, now time.Time) taskAPI {
 	result := taskAPI{
+		Subtasks: taskSubtasksFromRecord(record),
 		ShowInCalendar: record.GetBool("showInCalendar"),
 		ID: record.Id, Title: record.GetString("title"), Notes: nullableString(strings.TrimSpace(record.GetString("notes"))),
 		Enabled: record.GetBool("enabled"), Timezone: record.GetString("timezone"), ReminderTime: record.GetString("reminderTime"),

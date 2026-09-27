@@ -2,12 +2,14 @@ import { apiFetch } from "@/lib/api-client";
 import { getCurrentUserId } from "@/lib/pocketbase";
 import {
   taskCompletionResponseSchema,
+  taskSubtaskCompletionsResponseSchema,
   taskCompletionsResponseSchema,
   taskDeleteResponseSchema,
   taskOccurrencesResponseSchema,
   taskResponseSchema,
   tasksResponseSchema,
   type ApiTask,
+  type ApiTaskSubtaskCompletion,
   type ApiTaskCompletion,
   type ApiTaskOccurrence,
   type TaskCreateBody,
@@ -34,6 +36,18 @@ export const taskService = {
     if (!getCurrentUserId()) return [];
     const data = await apiFetch("/api/app/tasks/completions", taskCompletionsResponseSchema, signalInit(signal));
     return data.completions;
+  },
+
+  async subtaskCompletions(signal?: AbortSignal): Promise<ApiTaskSubtaskCompletion[]> {
+    if (!getCurrentUserId()) return [];
+    const data = await apiFetch("/api/app/tasks/subtask-completions", taskSubtaskCompletionsResponseSchema, signalInit(signal));
+    return data.completions;
+  },
+
+  async setSubtaskCompleted(id: string, subtaskId: string, occurrenceDate: string, completed: boolean): Promise<void> {
+    await apiFetch(`/api/app/tasks/${id}/subtasks/${encodeURIComponent(subtaskId)}/completions/${occurrenceDate}`, taskDeleteResponseSchema, {
+      method: completed ? "PUT" : "DELETE",
+    });
   },
 
   async create(body: TaskCreateBody): Promise<ApiTask> {

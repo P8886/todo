@@ -277,7 +277,8 @@ function readStoredZipText(content: Uint8Array, name: string): string {
 }
 
 const taskBackup = {
-  tasks: [{ id: "task-1", title: "Report", enabled: true, timezone: "Asia/Shanghai", reminderTime: "09:00",
+  subtaskCompletions: [],
+  tasks: [{ id: "task-1", title: "Report", enabled: true, showInCalendar: true, subtasks: [], timezone: "Asia/Shanghai", reminderTime: "09:00",
     recurrenceType: "daily" as const, recurrenceConfig: { weekdays: [] }, repeatReminderEnabled: false,
     repeatReminderIntervalMinutes: 30, startDate: "2026-01-01", endDate: null,
     createdAt: "2026-01-01T00:00:00Z", updatedAt: "2026-01-01T00:00:00Z" }],

@@ -301,6 +301,7 @@ export interface NotificationJobRow {
 }
 
 export interface TaskRow {
+  subtasks_json: string;
   show_in_calendar: number;
   id: string;
   user_id: string;
@@ -317,6 +318,10 @@ export interface TaskRow {
   end_date: string | null;
   created_at: string;
   updated_at: string;
+}
+
+export interface TaskSubtaskCompletionRow extends TaskCompletionRow {
+  subtask_id: string;
 }
 
 export interface TaskCompletionRow {

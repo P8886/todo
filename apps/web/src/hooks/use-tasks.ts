@@ -7,6 +7,7 @@ const taskQueryKeys = {
   list: ["tasks", "list"] as const,
   today: ["tasks", "today"] as const,
   completions: ["tasks", "completions"] as const,
+  subtaskCompletions: ["tasks", "subtask-completions"] as const,
 };
 
 export function useTasks() {
@@ -27,6 +28,19 @@ export function useTodayTasks() {
 
 export function useTaskCompletions() {
   return useQuery({ queryKey: taskQueryKeys.completions, queryFn: ({ signal }) => taskService.completions(signal) });
+}
+
+export function useTaskSubtaskCompletions() {
+  return useQuery({ queryKey: taskQueryKeys.subtaskCompletions, queryFn: ({ signal }) => taskService.subtaskCompletions(signal) });
+}
+
+export function useSetTaskSubtaskCompleted() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, subtaskId, occurrenceDate, completed }: { id: string; subtaskId: string; occurrenceDate: string; completed: boolean }) =>
+      taskService.setSubtaskCompleted(id, subtaskId, occurrenceDate, completed),
+    onSettled: () => invalidateTasks(queryClient),
+  });
 }
 
 function invalidateTasks(queryClient: ReturnType<typeof useQueryClient>): void {

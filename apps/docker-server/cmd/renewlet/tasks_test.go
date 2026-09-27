@@ -13,6 +13,7 @@ import (
 
 func testTask(overrides func(*taskAPI)) taskAPI {
 	task := taskAPI{
+		Subtasks: []taskSubtask{},
 		ID: "task-1", Title: "Submit report", Enabled: true, Timezone: "Asia/Shanghai",
 		ReminderTime: "18:00", RecurrenceType: "daily", RecurrenceConfig: taskRecurrenceConfig{Weekdays: []int{}},
 		RepeatReminderEnabled: true, RepeatReminderIntervalMinutes: 30,

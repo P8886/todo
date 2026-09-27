@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { ApiTaskCompletion, ApiTaskOccurrence } from "@renewlet/shared/schemas/tasks";
+import type { ApiTaskCompletion, ApiTaskOccurrence, TaskCreateBody } from "@renewlet/shared/schemas/tasks";
 import { TaskFormDialog } from "./task-form-dialog";
 
 const mocks = vi.hoisted(() => ({
@@ -15,6 +15,7 @@ vi.mock("@/hooks/use-tasks", () => ({
 }));
 
 const task: ApiTaskOccurrence = {
+  subtasks: [],
   id: "task-1", title: "Future report", enabled: true, showInCalendar: false,
   timezone: "Asia/Shanghai", reminderTime: "09:00", recurrenceType: "weekly",
   recurrenceConfig: { weekdays: [] }, repeatReminderEnabled: false,
@@ -44,6 +45,21 @@ describe("TaskFormDialog", () => {
     await waitFor(() => expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({
       showInCalendar: false, reminderTime: "18:00", startDate: "2026-09-27",
     })));
+  });
+
+  it("creates named subtasks under one parent task", async () => {
+    const onSubmit = vi.fn<(body: TaskCreateBody) => Promise<void>>().mockResolvedValue(undefined);
+    render(<TaskFormDialog open onOpenChange={vi.fn()} task={null} submitting={false} onSubmit={onSubmit} />);
+    fireEvent.change(screen.getByLabelText("标题"), { target: { value: "Mobile check-in" } });
+    fireEvent.click(screen.getByRole("button", { name: "添加子任务" }));
+    fireEvent.change(screen.getByLabelText("子任务 1"), { target: { value: "Test card A" } });
+    fireEvent.click(screen.getByRole("button", { name: "添加子任务" }));
+    fireEvent.change(screen.getByLabelText("子任务 2"), { target: { value: "Test card B" } });
+    fireEvent.click(screen.getByRole("button", { name: "保存" }));
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({
+      subtasks: [expect.objectContaining({ title: "Test card A" }), expect.objectContaining({ title: "Test card B" })],
+    })));
+    expect(onSubmit.mock.calls[0]?.[0].subtasks[0]?.id).not.toBe(onSubmit.mock.calls[0]?.[0].subtasks[1]?.id);
   });
 
   it("completes the opened future occurrence without submitting edited task fields", async () => {

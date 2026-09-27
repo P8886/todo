@@ -74,7 +74,7 @@ async function processTaskReminder(env: Env, candidate: TaskRow, now: Date): Pro
   const settings = await getSettings(env, candidate.user_id);
   const locale = accountContentLocale(settings.localePreference);
   const latestTask = latestRow ? toTaskDefinition(latestRow) : task;
-  const message = taskNotificationMessage(latestTask.title, latestTask.reminderTime, decision.repeatIndex, now, latestTask.timezone, locale);
+  let message = taskNotificationMessage(latestTask.title, latestTask.reminderTime, decision.repeatIndex, now, latestTask.timezone, locale);
 
   if (skipReason || settings.enabledChannels.length === 0) {
     await finalizeNotificationJob(
@@ -115,7 +115,19 @@ async function processTaskReminder(env: Env, candidate: TaskRow, now: Date): Pro
 
   // 已生成 job 也不能直接发送；紧邻渠道调用前重新读取 task 和 completion，完成/禁用/删除都会转 skipped。
   const sendRow = await getTask(env, candidate.user_id, candidate.id);
-  const sendSkipReason = await taskSkipReason(env, sendRow, candidate.user_id, decision.occurrenceDate, now);
+  let sendSkipReason = await taskSkipReason(env, sendRow, candidate.user_id, decision.occurrenceDate, now);
+  if (sendRow) {
+    const sendTask = toTaskDefinition(sendRow);
+    const unfinished: string[] = [];
+    if (sendTask.subtasks.length > 0) {
+      const completed = await env.DB.prepare("SELECT subtask_id FROM task_subtask_completions WHERE task_id = ? AND user_id = ? AND occurrence_date = ?")
+        .bind(sendTask.id, candidate.user_id, decision.occurrenceDate).all<{ subtask_id: string }>();
+      const completedIds = new Set(completed.results.map((item) => item.subtask_id));
+      unfinished.push(...sendTask.subtasks.filter((item) => !completedIds.has(item.id)).map((item) => item.title));
+    }
+    if (sendTask.subtasks.length > 0 && unfinished.length === 0) sendSkipReason = "task_completed";
+    message = taskNotificationMessage(sendTask.title, sendTask.reminderTime, decision.repeatIndex, now, sendTask.timezone, locale, unfinished);
+  }
   if (sendSkipReason) {
     await finalizeNotificationJob(
       env,
@@ -193,6 +205,7 @@ function taskNotificationMessage(
   now: Date,
   timezone: string,
   locale: ReturnType<typeof accountContentLocale>,
+  unfinishedSubtasks: string[] = [],
 ): NotificationEmailMessage {
   return {
     title: serverText(locale, repeatIndex > 0 ? "task.notification.repeatTitle" : "task.notification.title"),
@@ -201,6 +214,7 @@ function taskNotificationMessage(
       "",
       serverFormat(locale, "task.notification.plannedTime", { time: reminderTime }),
       serverText(locale, "task.notification.status"),
+      ...(unfinishedSubtasks.length > 0 ? ["", serverText(locale, "task.notification.unfinishedSubtasks"), ...unfinishedSubtasks.map((title) => `- ${title}`)] : []),
     ].join("\n"),
     timestamp: displayTime(now, { timezone }),
     hasPayload: true,

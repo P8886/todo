@@ -222,6 +222,26 @@ msgid "tasks.selectOccurrenceDate"
 msgstr "Select today or a future date matching the task schedule."
 
 #. js-lingui-explicit-id
+msgid "tasks.subtasks"
+msgstr "Subtasks"
+
+#. js-lingui-explicit-id
+msgid "tasks.addSubtask"
+msgstr "Add subtask"
+
+#. js-lingui-explicit-id
+msgid "tasks.subtaskTitle"
+msgstr "Subtask {index}"
+
+#. js-lingui-explicit-id
+msgid "tasks.subtaskPlaceholder"
+msgstr "Phone number or subtask name"
+
+#. js-lingui-explicit-id
+msgid "tasks.subtaskProgress"
+msgstr "Subtasks {completed}/{total}"
+
+#. js-lingui-explicit-id
 msgid "tasks.title"
 msgstr "Title"
 

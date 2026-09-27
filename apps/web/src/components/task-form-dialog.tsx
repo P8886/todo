@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
-import type { ApiTask, ApiTaskOccurrence, TaskCreateBody, TaskRecurrenceType } from "@renewlet/shared/schemas/tasks";
+import type { ApiTask, ApiTaskOccurrence, TaskCreateBody, TaskRecurrenceType, TaskSubtask } from "@renewlet/shared/schemas/tasks";
 import { isTaskOccurrenceOnDate } from "@renewlet/shared/tasks";
+import { TaskSubtaskChecklist } from "@/components/task-subtask-checklist";
 import { DateOnlyPickerField } from "@/components/date-only-picker-field";
 import { TimePicker } from "@/components/ui/time-picker";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -51,6 +52,7 @@ export function TaskFormDialog({ open, onOpenChange, task, submitting, onSubmit 
   const today = useZonedToday(timeZone);
   const [title, setTitle] = useState("");
   const [notes, setNotes] = useState("");
+  const [subtasks, setSubtasks] = useState<TaskSubtask[]>([]);
   const [enabled, setEnabled] = useState(true);
   const [showInCalendar, setShowInCalendar] = useState(true);
   const [completionDate, setCompletionDate] = useState("");
@@ -70,6 +72,7 @@ export function TaskFormDialog({ open, onOpenChange, task, submitting, onSubmit 
     if (!open) return;
     setTitle(task?.title ?? "");
     setNotes(task?.notes ?? "");
+    setSubtasks(task ? task.subtasks : []);
     setEnabled(task?.enabled ?? true);
     setShowInCalendar(task?.showInCalendar ?? true);
     setCompletionDate(task && "occurrenceDate" in task ? task.occurrenceDate : task?.nextOccurrenceDate ?? "");
@@ -89,6 +92,7 @@ export function TaskFormDialog({ open, onOpenChange, task, submitting, onSubmit 
       notes: notes.trim() ? notes : null,
       enabled,
       showInCalendar,
+      subtasks,
       reminderTime,
       recurrenceType,
       recurrenceConfig: { weekdays: recurrenceType === "custom-weekly" ? selectedWeekdays : [] },
@@ -128,6 +132,27 @@ export function TaskFormDialog({ open, onOpenChange, task, submitting, onSubmit 
             <Label htmlFor="task-notes">{t("tasks.notes")}</Label>
             <Textarea id="task-notes" value={notes} onChange={(event) => setNotes(event.target.value)} maxLength={5000} />
           </div>
+          <fieldset className="grid gap-3">
+            <legend className="text-sm font-medium">{t("tasks.subtasks")}</legend>
+            {subtasks.map((subtask, index) => (
+              <div key={subtask.id} className="flex items-center gap-2">
+                <Input
+                  aria-label={t("tasks.subtaskTitle", { index: index + 1 })}
+                  placeholder={t("tasks.subtaskPlaceholder")}
+                  value={subtask.title}
+                  maxLength={160}
+                  required
+                  onChange={(event) => setSubtasks((current) => current.map((item) => item.id === subtask.id ? { ...item, title: event.target.value } : item))}
+                />
+                <Button type="button" variant="outline" onClick={() => setSubtasks((current) => current.filter((item) => item.id !== subtask.id))}>
+                  {t("common.delete")}
+                </Button>
+              </div>
+            ))}
+            <Button type="button" variant="outline" onClick={() => setSubtasks((current) => [...current, { id: crypto.randomUUID(), title: "" }])}>
+              {t("tasks.addSubtask")}
+            </Button>
+          </fieldset>
           <FormFieldRow alignAt="sm" rowClassName="sm:grid-cols-2">
             <FormField id="task-start-date" label={t("tasks.startDate")}>
               {(field) => <DateOnlyPickerField id={field.id} value={startDate} onChange={(value) => { if (value) setStartDate(value); }} placeholder={t("tasks.startDate")} />}
@@ -235,6 +260,9 @@ export function TaskFormDialog({ open, onOpenChange, task, submitting, onSubmit 
                 />
                 {t("tasks.markComplete")}
               </label>
+              {task.subtasks.length > 0 ? (
+                <TaskSubtaskChecklist task={task} occurrenceDate={completionDate} disabled={!canComplete || setCompleted.isPending} defaultOpen />
+              ) : null}
               {!canComplete ? <p className="text-sm text-muted-foreground">{t("tasks.selectOccurrenceDate")}</p> : null}
             </div>
           ) : null}
@@ -243,7 +271,7 @@ export function TaskFormDialog({ open, onOpenChange, task, submitting, onSubmit 
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={submitting}>
               {t("common.cancel")}
             </Button>
-            <Button type="submit" disabled={submitting || !title.trim() || recurrenceType === "custom-weekly" && selectedWeekdays.length === 0}>
+            <Button type="submit" disabled={submitting || !title.trim() || subtasks.some((item) => !item.title.trim()) || recurrenceType === "custom-weekly" && selectedWeekdays.length === 0}>
               {submitting ? t("common.saving") : t("common.save")}
             </Button>
           </DialogFooter>

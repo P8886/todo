@@ -1,17 +1,20 @@
 import { taskBackupSchema, type TaskBackup } from "@renewlet/shared/schemas/tasks";
 import type { ImportConflictMode } from "@renewlet/shared/schemas/import-export";
 import { TASK_COLUMNS, newId } from "./db";
+import { subtaskCompletionResponse } from "./task-subtasks";
 import { toApiTask } from "./tasks";
-import type { Env, TaskCompletionRow, TaskRow } from "./types";
+import type { Env, TaskCompletionRow, TaskRow, TaskSubtaskCompletionRow } from "./types";
 
 export async function readTaskBackup(env: Env, userId: string): Promise<TaskBackup> {
-  const [tasks, completions] = await env.DB.batch([
+  const [tasks, completions, subtaskCompletions] = await env.DB.batch([
     env.DB.prepare(`SELECT ${TASK_COLUMNS} FROM tasks WHERE user_id = ? ORDER BY id`).bind(userId),
     env.DB.prepare(`SELECT c.*, t.title AS task_title FROM task_completions c
       JOIN tasks t ON t.id = c.task_id WHERE c.user_id = ? AND t.user_id = ?
       ORDER BY c.occurrence_date DESC, c.id`).bind(userId, userId),
+    env.DB.prepare("SELECT * FROM task_subtask_completions WHERE user_id = ? ORDER BY id").bind(userId),
   ]);
   return taskBackupSchema.parse({
+    subtaskCompletions: (subtaskCompletions!.results as TaskSubtaskCompletionRow[]).map(subtaskCompletionResponse),
     tasks: (tasks!.results as TaskRow[]).map((row) => toApiTask(row)),
     completions: (completions!.results as (TaskCompletionRow & { task_title: string })[]).map((row) => ({
       id: row.id, taskId: row.task_id, title: row.task_title, occurrenceDate: row.occurrence_date,
@@ -45,19 +48,25 @@ export async function taskImportStatements(
     const taskId = mapping.get(completion.taskId);
     return taskId ? [{ ...completion, id: newId("done"), taskId }] : [];
   });
+  const subtaskCompletions = backup.subtaskCompletions.flatMap((completion) => {
+    const taskId = mapping.get(completion.taskId);
+    return taskId ? [{ ...completion, id: newId("subdone"), taskId }] : [];
+  });
   const json = JSON.stringify(rows);
   return [
+    env.DB.prepare(`DELETE FROM task_subtask_completions WHERE user_id = ?
+      AND task_id IN (SELECT json_extract(value, '$.id') FROM json_each(?))`).bind(userId, json),
     env.DB.prepare(`DELETE FROM task_completions WHERE user_id = ?
       AND task_id IN (SELECT json_extract(value, '$.id') FROM json_each(?))`).bind(userId, json),
     env.DB.prepare(`INSERT INTO tasks (${TASK_COLUMNS})
-      SELECT json_extract(value, '$.showInCalendar'), json_extract(value, '$.id'), ?, json_extract(value, '$.title'), json_extract(value, '$.notes'),
+      SELECT json_extract(value, '$.subtasks'), json_extract(value, '$.showInCalendar'), json_extract(value, '$.id'), ?, json_extract(value, '$.title'), json_extract(value, '$.notes'),
         json_extract(value, '$.enabled'), json_extract(value, '$.timezone'), json_extract(value, '$.reminderTime'),
         json_extract(value, '$.recurrenceType'), json_extract(value, '$.recurrenceConfig'),
         json_extract(value, '$.repeatReminderEnabled'), json_extract(value, '$.repeatReminderIntervalMinutes'),
         json_extract(value, '$.startDate'), json_extract(value, '$.endDate'),
         json_extract(value, '$.createdAt'), json_extract(value, '$.updatedAt')
       FROM json_each(?) WHERE true
-      ON CONFLICT(id) DO UPDATE SET show_in_calendar = excluded.show_in_calendar, title = excluded.title, notes = excluded.notes, enabled = excluded.enabled,
+      ON CONFLICT(id) DO UPDATE SET subtasks_json = excluded.subtasks_json, show_in_calendar = excluded.show_in_calendar, title = excluded.title, notes = excluded.notes, enabled = excluded.enabled,
         timezone = excluded.timezone, reminder_time = excluded.reminder_time, recurrence_type = excluded.recurrence_type,
         recurrence_config_json = excluded.recurrence_config_json, repeat_reminder_enabled = excluded.repeat_reminder_enabled,
         repeat_reminder_interval_minutes = excluded.repeat_reminder_interval_minutes, start_date = excluded.start_date,
@@ -67,5 +76,9 @@ export async function taskImportStatements(
       SELECT json_extract(value, '$.id'), json_extract(value, '$.taskId'), ?,
         json_extract(value, '$.occurrenceDate'), json_extract(value, '$.completedAt'), json_extract(value, '$.createdAt')
       FROM json_each(?)`).bind(userId, JSON.stringify(completions)),
+    env.DB.prepare(`INSERT INTO task_subtask_completions (id, task_id, user_id, subtask_id, occurrence_date, completed_at, created_at)
+      SELECT json_extract(value, '$.id'), json_extract(value, '$.taskId'), ?, json_extract(value, '$.subtaskId'),
+        json_extract(value, '$.occurrenceDate'), json_extract(value, '$.completedAt'), json_extract(value, '$.createdAt')
+      FROM json_each(?)`).bind(userId, JSON.stringify(subtaskCompletions)),
   ];
 }
