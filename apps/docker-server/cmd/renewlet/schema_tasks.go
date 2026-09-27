@@ -6,13 +6,16 @@ import (
 )
 
 func ensureTasksCollection(app core.App, users *core.Collection) error {
-	return ensureCollection(app, "tasks", func(c *core.Collection) error {
+	existing, err := app.FindCollectionByNameOrId("tasks")
+	backfillCalendarVisibility := err == nil && existing.Fields.GetByName("showInCalendar") == nil
+	err = ensureCollection(app, "tasks", func(c *core.Collection) error {
 		ownerRules(c)
 		fields := []core.Field{
 			userRelation(users),
 			&core.TextField{Name: "title", Required: true, Max: 160},
 			&core.TextField{Name: "notes", Max: 5000},
 			&core.BoolField{Name: "enabled"},
+			&core.BoolField{Name: "showInCalendar"},
 			&core.TextField{Name: "timezone", Required: true, Max: 128},
 			&core.TextField{Name: "reminderTime", Required: true, Max: 5, Pattern: `^([01]\d|2[0-3]):[0-5]\d$`},
 			&core.SelectField{Name: "recurrenceType", Required: true, Values: []string{"none", "daily", "weekdays", "weekly", "monthly", "custom-weekly"}},
@@ -34,6 +37,13 @@ func ensureTasksCollection(app core.App, users *core.Collection) error {
 		c.AddIndex("idx_tasks_enabled_schedule", false, "enabled, reminderTime, id", "")
 		return nil
 	})
+	if err != nil {
+		return err
+	}
+	if backfillCalendarVisibility {
+		_, err = app.DB().NewQuery("UPDATE tasks SET showInCalendar = true").Execute()
+	}
+	return err
 }
 
 func ensureTaskCompletionsCollection(app core.App, users *core.Collection) error {

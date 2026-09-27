@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { taskCreateBodySchema } from "./tasks";
+import { taskCreateBodySchema, taskUpdateBodySchema } from "./tasks";
 
 describe("task schemas", () => {
   it("accepts a one-minute repeat reminder interval", () => {
@@ -16,5 +16,11 @@ describe("task schemas", () => {
     });
 
     expect(result.success).toBe(true);
+    if (result.success) expect(result.data.showInCalendar).toBe(true);
   });
+});
+
+it("does not reset calendar visibility when updating another task field", () => {
+  expect(taskUpdateBodySchema.parse({ title: "Renamed" })).toEqual({ title: "Renamed" });
+  expect(taskUpdateBodySchema.parse({ showInCalendar: false })).toEqual({ showInCalendar: false });
 });

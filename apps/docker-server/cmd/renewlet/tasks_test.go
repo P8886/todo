@@ -204,6 +204,26 @@ func TestTaskRoutesUseOccurrenceScopedCompletionAndOwnerIsolation(t *testing.T) 
 	if taskID == "" {
 		t.Fatal("create task did not return an id")
 	}
+	if !createdEnvelope.Data.Task.ShowInCalendar {
+		t.Fatal("new tasks must be visible in the calendar")
+	}
+	hidden := serveTestRequest(t, app, http.MethodPatch, "/api/app/tasks/"+taskID, `{"showInCalendar":false}`, token)
+	if hidden.Code != http.StatusOK || !strings.Contains(hidden.Body.String(), `"showInCalendar":false`) {
+		t.Fatalf("hide task status=%d body=%s", hidden.Code, hidden.Body.String())
+	}
+	futurePath := "/api/app/tasks/" + taskID + "/completions/" + addDateOnly(startDate, 1)
+	future := serveTestRequest(t, app, http.MethodPut, futurePath, "{}", token)
+	if future.Code != http.StatusOK {
+		t.Fatalf("early completion status=%d body=%s", future.Code, future.Body.String())
+	}
+	stillPending := serveTestRequest(t, app, http.MethodGet, "/api/app/tasks/today", "", token)
+	if !strings.Contains(stillPending.Body.String(), `"completed":false`) {
+		t.Fatalf("future completion changed today: %s", stillPending.Body.String())
+	}
+	cancelFuture := serveTestRequest(t, app, http.MethodDelete, futurePath, "", token)
+	if cancelFuture.Code != http.StatusOK {
+		t.Fatalf("cancel early completion status=%d", cancelFuture.Code)
+	}
 	otherResponse := serveTestRequest(t, app, http.MethodPost, "/api/app/tasks", string(encoded), otherToken)
 	if otherResponse.Code != http.StatusCreated {
 		t.Fatalf("other task status=%d body=%s", otherResponse.Code, otherResponse.Body.String())
@@ -264,4 +284,70 @@ func containsAll(value string, parts ...string) bool {
 		}
 	}
 	return true
+}
+
+func TestTaskCalendarVisibilityMigration(t *testing.T) {
+	app := newSchemaTestApp(t)
+	if err := ensureSchema(app); err != nil {
+		t.Fatal(err)
+	}
+	user := createSchemaTestUser(t, app, "calendar-owner@example.test")
+	collection, err := app.FindCollectionByNameOrId("tasks")
+	if err != nil {
+		t.Fatal(err)
+	}
+	collection.Fields.RemoveByName("showInCalendar")
+	if err := app.Save(collection); err != nil {
+		t.Fatal(err)
+	}
+	record := core.NewRecord(collection)
+	record.Set("user", user.Id)
+	record.Set("title", "Legacy task")
+	record.Set("timezone", "Asia/Shanghai")
+	record.Set("reminderTime", "09:00")
+	record.Set("recurrenceType", "none")
+	record.Set("startDate", "2026-09-27")
+	record.Set("repeatReminderIntervalMinutes", 30)
+	if err := app.Save(record); err != nil {
+		t.Fatal(err)
+	}
+	users, err := app.FindCollectionByNameOrId("users")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := ensureTasksCollection(app, users); err != nil {
+		t.Fatal(err)
+	}
+	record, err = app.FindRecordById("tasks", record.Id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !record.GetBool("showInCalendar") {
+		t.Fatal("legacy task was hidden")
+	}
+	record.Set("showInCalendar", false)
+	if err := app.Save(record); err != nil {
+		t.Fatal(err)
+	}
+	if err := ensureTasksCollection(app, users); err != nil {
+		t.Fatal(err)
+	}
+	record, err = app.FindRecordById("tasks", record.Id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if record.GetBool("showInCalendar") {
+		t.Fatal("schema restart reset visibility")
+	}
+}
+
+func TestTaskBackupCalendarVisibilityDefault(t *testing.T) {
+	var backup taskBackup
+	data := `{"tasks":[{"id":"legacy"},{"id":"hidden","showInCalendar":false},{"id":"visible","showInCalendar":true}],"completions":[]}`
+	if err := json.Unmarshal([]byte(data), &backup); err != nil {
+		t.Fatal(err)
+	}
+	if !backup.Tasks[0].ShowInCalendar || backup.Tasks[1].ShowInCalendar || !backup.Tasks[2].ShowInCalendar {
+		t.Fatalf("backup calendar visibility lost: %#v", backup.Tasks)
+	}
 }

@@ -13,6 +13,7 @@ import {
   type TaskCreateBody,
 } from "@renewlet/shared/schemas/tasks";
 import { isTaskOccurrenceOnDate, nextTaskOccurrenceDate, taskLocalDate } from "@renewlet/shared/tasks";
+import { isValidDateOnly } from "@renewlet/shared/runtime";
 import { requireAuth } from "./auth";
 import { boolToInt, getSettings, intToBool, newId, nowIso, TASK_COLUMNS } from "./db";
 import { HttpError, ok, readJson, requestLocale, successJson } from "./http";
@@ -41,9 +42,9 @@ export async function createTask(request: Request, env: Env): Promise<Response> 
   const row = taskRow(newId("task"), auth.user.id, settings.timezone, body, timestamp, timestamp);
   await env.DB.prepare(`
     INSERT INTO tasks (
-      id, user_id, title, notes, enabled, timezone, reminder_time, recurrence_type, recurrence_config_json,
+      id, user_id, title, notes, enabled, show_in_calendar, timezone, reminder_time, recurrence_type, recurrence_config_json,
       repeat_reminder_enabled, repeat_reminder_interval_minutes, start_date, end_date, created_at, updated_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `).bind(...taskRowValues(row)).run();
   return successJson(taskPayloadSchema.parse({ task: toApiTask(row) }), { status: 201 });
 }
@@ -57,13 +58,14 @@ export async function updateTask(request: Request, env: Env, id: string): Promis
   const row = taskRow(existing.id, existing.user_id, existing.timezone, body, existing.created_at, nowIso());
   await env.DB.prepare(`
     UPDATE tasks SET
-      title = ?, notes = ?, enabled = ?, reminder_time = ?, recurrence_type = ?, recurrence_config_json = ?,
+      title = ?, notes = ?, enabled = ?, show_in_calendar = ?, reminder_time = ?, recurrence_type = ?, recurrence_config_json = ?,
       repeat_reminder_enabled = ?, repeat_reminder_interval_minutes = ?, start_date = ?, end_date = ?, updated_at = ?
     WHERE user_id = ? AND id = ?
   `).bind(
     row.title,
     row.notes,
     row.enabled,
+    row.show_in_calendar,
     row.reminder_time,
     row.recurrence_type,
     row.recurrence_config_json,
@@ -127,7 +129,7 @@ export async function completeTaskOccurrence(request: Request, env: Env, id: str
   const auth = await requireAuth(request, env);
   const row = await getTask(env, auth.user.id, id);
   if (!row) throw taskNotFound(request);
-  validateCurrentOccurrence(request, row, occurrenceDate);
+  validateCompletableOccurrence(request, row, occurrenceDate);
   const timestamp = nowIso();
   await env.DB.prepare(`
     INSERT OR IGNORE INTO task_completions (id, task_id, user_id, occurrence_date, completed_at, created_at)
@@ -145,7 +147,7 @@ export async function uncompleteTaskOccurrence(request: Request, env: Env, id: s
   const auth = await requireAuth(request, env);
   const row = await getTask(env, auth.user.id, id);
   if (!row) throw taskNotFound(request);
-  validateCurrentOccurrence(request, row, occurrenceDate);
+  validateCompletableOccurrence(request, row, occurrenceDate);
   await env.DB.prepare("DELETE FROM task_completions WHERE task_id = ? AND user_id = ? AND occurrence_date = ?")
     .bind(row.id, auth.user.id, occurrenceDate).run();
   return ok();
@@ -164,6 +166,7 @@ export function toTaskDefinition(row: TaskRow) {
     title: row.title,
     ...(row.notes ? { notes: row.notes } : {}),
     enabled: intToBool(row.enabled),
+    showInCalendar: intToBool(row.show_in_calendar),
     timezone: row.timezone,
     reminderTime: row.reminder_time,
     recurrenceType: row.recurrence_type,
@@ -190,6 +193,7 @@ function taskRow(id: string, userId: string, timezone: string, body: TaskCreateB
     title: body.title,
     notes: body.notes ?? null,
     enabled: boolToInt(body.enabled),
+    show_in_calendar: boolToInt(body.showInCalendar),
     timezone,
     reminder_time: body.reminderTime,
     recurrence_type: body.recurrenceType,
@@ -210,6 +214,7 @@ function taskRowValues(row: TaskRow): unknown[] {
     row.title,
     row.notes,
     row.enabled,
+    row.show_in_calendar,
     row.timezone,
     row.reminder_time,
     row.recurrence_type,
@@ -228,6 +233,7 @@ function taskBody(row: TaskRow): TaskCreateBody {
     title: row.title,
     notes: row.notes,
     enabled: intToBool(row.enabled),
+    showInCalendar: intToBool(row.show_in_calendar),
     reminderTime: row.reminder_time,
     recurrenceType: row.recurrence_type,
     recurrenceConfig: JSON.parse(row.recurrence_config_json) as unknown,
@@ -238,9 +244,9 @@ function taskBody(row: TaskRow): TaskCreateBody {
   });
 }
 
-function validateCurrentOccurrence(request: Request, row: TaskRow, occurrenceDate: string): void {
+function validateCompletableOccurrence(request: Request, row: TaskRow, occurrenceDate: string): void {
   const task = toApiTask(row);
-  if (occurrenceDate !== taskLocalDate(new Date(), task.timezone) || !isTaskOccurrenceOnDate(task, occurrenceDate)) {
+  if (!isValidDateOnly(occurrenceDate) || occurrenceDate < taskLocalDate(new Date(), task.timezone) || !isTaskOccurrenceOnDate(task, occurrenceDate)) {
     throw new HttpError(400, serverText(requestLocale(request), "common.invalidRequestParameters"), "INVALID_TASK_OCCURRENCE");
   }
 }

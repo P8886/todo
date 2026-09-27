@@ -14,6 +14,7 @@ const body: TaskCreateBody = {
   title: "Submit report",
   notes: null,
   enabled: true,
+  showInCalendar: true,
   reminderTime: "18:00",
   recurrenceType: "daily",
   recurrenceConfig: { weekdays: [] },

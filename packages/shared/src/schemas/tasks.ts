@@ -17,6 +17,7 @@ const taskWriteShape = {
   title: z.string().trim().min(1).max(160),
   notes: z.string().max(5_000).nullable().optional(),
   enabled: z.boolean(),
+  showInCalendar: z.boolean(),
   reminderTime: localTimeSchema,
   recurrenceType: z.enum(TASK_RECURRENCE_TYPES),
   recurrenceConfig: recurrenceConfigSchema,
@@ -37,7 +38,7 @@ function taskRecurrenceConfigIsValid(value: {
   return value.recurrenceType !== "custom-weekly" || Boolean(value.recurrenceConfig?.weekdays.length);
 }
 
-export const taskCreateBodySchema = z.object(taskWriteShape).strict()
+export const taskCreateBodySchema = z.object({ ...taskWriteShape, showInCalendar: z.boolean().default(true) }).strict()
   .refine(taskDatesAreValid, { path: ["endDate"], message: "End date must not be before start date" })
   .refine(taskRecurrenceConfigIsValid, { path: ["recurrenceConfig", "weekdays"], message: "Select at least one weekday" });
 
@@ -54,6 +55,7 @@ export const apiTaskSchema = z.object({
   title: z.string(),
   notes: z.string().optional(),
   enabled: z.boolean(),
+  showInCalendar: z.boolean(),
   timezone: z.string().min(1),
   reminderTime: localTimeSchema,
   recurrenceType: z.enum(TASK_RECURRENCE_TYPES),
@@ -83,6 +85,7 @@ export const apiTaskCompletionSchema = z.object({
 }).strict();
 
 const backupTaskSchema = apiTaskSchema.extend({
+  showInCalendar: z.boolean().default(true),
   id: z.string().min(1).max(256),
   title: taskWriteShape.title,
   notes: z.string().max(5_000).optional(),

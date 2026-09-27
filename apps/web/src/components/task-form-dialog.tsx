@@ -1,5 +1,11 @@
 import { useEffect, useState, type FormEvent } from "react";
-import type { ApiTask, TaskCreateBody, TaskRecurrenceType } from "@renewlet/shared/schemas/tasks";
+import type { ApiTask, ApiTaskOccurrence, TaskCreateBody, TaskRecurrenceType } from "@renewlet/shared/schemas/tasks";
+import { isTaskOccurrenceOnDate } from "@renewlet/shared/tasks";
+import { DateOnlyPickerField } from "@/components/date-only-picker-field";
+import { TimePicker } from "@/components/ui/time-picker";
+import { Checkbox } from "@/components/ui/checkbox";
+import { toast } from "@/components/ui/sonner";
+import { useSetTaskCompleted, useTaskCompletions } from "@/hooks/use-tasks";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -23,7 +29,7 @@ import { DEFAULT_SETTINGS } from "@/types/subscription";
 interface TaskFormDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  task: ApiTask | null;
+  task: ApiTask | ApiTaskOccurrence | null;
   submitting: boolean;
   onSubmit: (body: TaskCreateBody) => Promise<void>;
 }
@@ -46,6 +52,12 @@ export function TaskFormDialog({ open, onOpenChange, task, submitting, onSubmit 
   const [title, setTitle] = useState("");
   const [notes, setNotes] = useState("");
   const [enabled, setEnabled] = useState(true);
+  const [showInCalendar, setShowInCalendar] = useState(true);
+  const [completionDate, setCompletionDate] = useState("");
+  const completionsQuery = useTaskCompletions();
+  const setCompleted = useSetTaskCompleted();
+  const completion = completionsQuery.data?.find((item) => item.taskId === task?.id && item.occurrenceDate === completionDate);
+  const canComplete = task !== null && completionDate >= today && isTaskOccurrenceOnDate(task, completionDate);
   const [startDate, setStartDate] = useState<string>(today);
   const [endDate, setEndDate] = useState("");
   const [reminderTime, setReminderTime] = useState("09:00");
@@ -59,6 +71,8 @@ export function TaskFormDialog({ open, onOpenChange, task, submitting, onSubmit 
     setTitle(task?.title ?? "");
     setNotes(task?.notes ?? "");
     setEnabled(task?.enabled ?? true);
+    setShowInCalendar(task?.showInCalendar ?? true);
+    setCompletionDate(task && "occurrenceDate" in task ? task.occurrenceDate : task?.nextOccurrenceDate ?? "");
     setStartDate(task?.startDate ?? today);
     setEndDate(task?.endDate ?? "");
     setReminderTime(task?.reminderTime ?? "09:00");
@@ -74,6 +88,7 @@ export function TaskFormDialog({ open, onOpenChange, task, submitting, onSubmit 
       title,
       notes: notes.trim() ? notes : null,
       enabled,
+      showInCalendar,
       reminderTime,
       recurrenceType,
       recurrenceConfig: { weekdays: recurrenceType === "custom-weekly" ? selectedWeekdays : [] },
@@ -115,13 +130,13 @@ export function TaskFormDialog({ open, onOpenChange, task, submitting, onSubmit 
           </div>
           <FormFieldRow alignAt="sm" rowClassName="sm:grid-cols-2">
             <FormField id="task-start-date" label={t("tasks.startDate")}>
-              {(field) => <Input id={field.id} type="date" value={startDate} onChange={(event) => setStartDate(event.target.value)} required />}
+              {(field) => <DateOnlyPickerField id={field.id} value={startDate} onChange={(value) => { if (value) setStartDate(value); }} placeholder={t("tasks.startDate")} />}
             </FormField>
             <FormField id="task-end-date" label={t("tasks.endDate")}>
-              {(field) => <Input id={field.id} type="date" min={startDate} value={endDate} onChange={(event) => setEndDate(event.target.value)} />}
+              {(field) => <DateOnlyPickerField id={field.id} minDate={startDate} value={endDate} onChange={(value) => setEndDate(value ?? "")} placeholder={t("tasks.endDate")} clearable />}
             </FormField>
             <FormField id="task-reminder-time" label={t("tasks.reminderTime")}>
-              {(field) => <Input id={field.id} type="time" value={reminderTime} onChange={(event) => setReminderTime(event.target.value)} required />}
+              {(field) => <TimePicker id={field.id} value={reminderTime} onChange={setReminderTime} ariaLabel={t("tasks.reminderTime")} />}
             </FormField>
             <FormField id="task-recurrence" label={t("tasks.repeat")}>
               {(field) => (
@@ -194,6 +209,35 @@ export function TaskFormDialog({ open, onOpenChange, task, submitting, onSubmit 
             <Label htmlFor="task-enabled">{t("tasks.enabled")}</Label>
             <Switch id="task-enabled" checked={enabled} onCheckedChange={setEnabled} />
           </div>
+          <div className="flex items-center justify-between rounded-lg border border-border px-4 py-3">
+            <Label htmlFor="task-show-in-calendar">{t("tasks.showInCalendar")}</Label>
+            <Switch id="task-show-in-calendar" checked={showInCalendar} onCheckedChange={setShowInCalendar} />
+          </div>
+          {task ? (
+            <div className="grid gap-3 rounded-lg border border-border p-4">
+              <Label htmlFor="task-completion-date">{t("tasks.completionDate")}</Label>
+              <DateOnlyPickerField
+                id="task-completion-date"
+                value={completionDate}
+                onChange={(value) => { if (value) setCompletionDate(value); }}
+                placeholder={t("tasks.completionDate")}
+                minDate={today > task.startDate ? today : task.startDate}
+                maxDate={task.endDate ?? undefined}
+              />
+              <label className="flex items-center gap-2 text-sm">
+                <Checkbox
+                  checked={completion !== undefined}
+                  disabled={!canComplete || completionsQuery.isPending || completionsQuery.isError || setCompleted.isPending}
+                  onCheckedChange={(checked) => {
+                    void setCompleted.mutateAsync({ id: task.id, occurrenceDate: completionDate, completed: checked === true })
+                      .catch(() => toast.error(t("tasks.completionFailed")));
+                  }}
+                />
+                {t("tasks.markComplete")}
+              </label>
+              {!canComplete ? <p className="text-sm text-muted-foreground">{t("tasks.selectOccurrenceDate")}</p> : null}
+            </div>
+          ) : null}
           <p className="text-sm text-muted-foreground">{t("tasks.notificationChannelsHint")}</p>
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={submitting}>

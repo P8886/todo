@@ -1,8 +1,10 @@
 package main
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"strings"
 	"time"
@@ -16,6 +18,31 @@ import (
 type taskBackup struct {
 	Tasks       []taskAPI           `json:"tasks"`
 	Completions []taskCompletionAPI `json:"completions"`
+}
+
+// Backups created before the calendar switch keep tasks visible by default.
+func (backup *taskBackup) UnmarshalJSON(data []byte) error {
+	type backupAlias taskBackup
+	var raw struct {
+		Tasks []json.RawMessage `json:"tasks"`
+	}
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	value := backupAlias{}
+	if raw.Tasks != nil {
+		value.Tasks = make([]taskAPI, len(raw.Tasks))
+		for i := range value.Tasks {
+			value.Tasks[i].ShowInCalendar = true
+		}
+	}
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&value); err != nil {
+		return err
+	}
+	*backup = taskBackup(value)
+	return nil
 }
 
 func readTaskBackup(app core.App, userID string) (taskBackup, error) {
@@ -156,6 +183,7 @@ func applyImportedTasks(app core.App, userID string, backup *taskBackup, mode st
 		record.Set("title", strings.TrimSpace(task.Title))
 		record.Set("notes", task.Notes)
 		record.Set("enabled", task.Enabled)
+		record.Set("showInCalendar", task.ShowInCalendar)
 		record.Set("timezone", task.Timezone)
 		record.Set("reminderTime", task.ReminderTime)
 		record.Set("recurrenceType", task.RecurrenceType)

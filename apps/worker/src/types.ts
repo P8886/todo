@@ -301,6 +301,7 @@ export interface NotificationJobRow {
 }
 
 export interface TaskRow {
+  show_in_calendar: number;
   id: string;
   user_id: string;
   title: string;
@@ -344,6 +345,8 @@ export interface PublicStatusPageRow {
   user_id: string;
   token: string;
   show_prices: number;
+  hide_expired: number;
+  hide_lifetime: number;
   created_at: string;
   updated_at: string;
 }

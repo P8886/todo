@@ -23,6 +23,7 @@ type taskRecurrenceConfig struct {
 }
 
 type taskWriteRequest struct {
+	ShowInCalendar                optionalJSONField[bool]                 `json:"showInCalendar"`
 	Title                         optionalJSONField[string]               `json:"title"`
 	Notes                         optionalJSONField[string]               `json:"notes"`
 	Enabled                       optionalJSONField[bool]                 `json:"enabled"`
@@ -56,6 +57,7 @@ type taskCompletionResponse struct {
 }
 
 type taskAPI struct {
+	ShowInCalendar                bool                 `json:"showInCalendar"`
 	ID                            string               `json:"id"`
 	Title                         string               `json:"title"`
 	Notes                         *string              `json:"notes,omitempty"`
@@ -215,7 +217,7 @@ func handleTaskComplete(app core.App, e *core.RequestEvent) error {
 	}
 	occurrenceDate := e.Request.PathValue("occurrenceDate")
 	now := time.Now().UTC()
-	if !taskOccurrenceIsCurrent(taskAPIFromRecord(task, now), occurrenceDate, now) {
+	if !taskOccurrenceIsCompletable(taskAPIFromRecord(task, now), occurrenceDate, now) {
 		return e.BadRequestError(serverText(locale, "common.invalidRequestParameters"), nil)
 	}
 	completion, err := findTaskCompletion(app, e.Auth.Id, task.Id, occurrenceDate)
@@ -251,7 +253,7 @@ func handleTaskUncomplete(app core.App, e *core.RequestEvent) error {
 	}
 	now := time.Now().UTC()
 	occurrenceDate := e.Request.PathValue("occurrenceDate")
-	if !taskOccurrenceIsCurrent(taskAPIFromRecord(task, now), occurrenceDate, now) {
+	if !taskOccurrenceIsCompletable(taskAPIFromRecord(task, now), occurrenceDate, now) {
 		return e.BadRequestError(serverText(locale, "common.invalidRequestParameters"), nil)
 	}
 	completion, err := findTaskCompletion(app, e.Auth.Id, task.Id, occurrenceDate)
@@ -266,6 +268,12 @@ func handleTaskUncomplete(app core.App, e *core.RequestEvent) error {
 }
 
 func applyTaskWrite(record *core.Record, body taskWriteRequest, create bool) error {
+	if create {
+		record.Set("showInCalendar", true)
+	}
+	if err := setBoolRecordField(record, "showInCalendar", body.ShowInCalendar, false); err != nil {
+		return err
+	}
 	if err := setStringRecordField(record, "title", body.Title, create, false, true); err != nil {
 		return err
 	}
@@ -328,7 +336,7 @@ func validateTaskRecord(record *core.Record) error {
 }
 
 func taskWriteRequestEmpty(body taskWriteRequest) bool {
-	return !body.Title.Set && !body.Notes.Set && !body.Enabled.Set && !body.ReminderTime.Set &&
+	return !body.ShowInCalendar.Set && !body.Title.Set && !body.Notes.Set && !body.Enabled.Set && !body.ReminderTime.Set &&
 		!body.RecurrenceType.Set && !body.RecurrenceConfig.Set && !body.RepeatReminderEnabled.Set &&
 		!body.RepeatReminderIntervalMinutes.Set && !body.StartDate.Set && !body.EndDate.Set
 }
@@ -347,6 +355,7 @@ func findTaskCompletion(app core.App, userID, taskID, occurrenceDate string) (*c
 
 func taskAPIFromRecord(record *core.Record, now time.Time) taskAPI {
 	result := taskAPI{
+		ShowInCalendar: record.GetBool("showInCalendar"),
 		ID: record.Id, Title: record.GetString("title"), Notes: nullableString(strings.TrimSpace(record.GetString("notes"))),
 		Enabled: record.GetBool("enabled"), Timezone: record.GetString("timezone"), ReminderTime: record.GetString("reminderTime"),
 		RecurrenceType: record.GetString("recurrenceType"), RecurrenceConfig: taskRecurrenceConfigFromRecord(record),
@@ -474,4 +483,8 @@ func nextTaskOccurrenceDate(task taskAPI, fromDate string, inclusive bool) strin
 
 func taskOccurrenceIsCurrent(task taskAPI, occurrenceDate string, now time.Time) bool {
 	return occurrenceDate == todayDateOnly(now, task.Timezone) && isTaskOccurrenceOnDate(task, occurrenceDate)
+}
+
+func taskOccurrenceIsCompletable(task taskAPI, occurrenceDate string, now time.Time) bool {
+	return occurrenceDate >= todayDateOnly(now, task.Timezone) && isTaskOccurrenceOnDate(task, occurrenceDate)
 }

@@ -551,7 +551,7 @@ msgstr "Purple"
 #. js-lingui-explicit-id
 #: src/i18n/descriptors/common.ts:54
 msgid "nav.statistics"
-msgstr "Statistics"
+msgstr "Subscription Statistics"
 
 #. js-lingui-explicit-id
 #: src/i18n/descriptors/common.ts:126

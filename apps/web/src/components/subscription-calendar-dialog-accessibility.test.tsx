@@ -21,6 +21,7 @@ const calendarTask: ApiTask = {
   title: "Doctor appointment",
   notes: "",
   enabled: true,
+  showInCalendar: true,
   timezone: "Asia/Shanghai",
   reminderTime: "09:00",
   recurrenceType: "none",
@@ -34,12 +35,14 @@ const calendarTask: ApiTask = {
 };
 
 vi.mock("@/hooks/use-tasks", () => ({
+  useSetTaskCompleted: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useTasks: () => ({ data: taskMocks.tasks }),
   useTaskCompletions: () => ({ data: [] }),
   useUpdateTask: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }));
 
 vi.mock("@/contexts/CustomConfigContext", () => ({
+  useLunarCalendar: () => ({ enabled: false }),
   useCustomConfigState: () => ({
     config: {
       categories: [{ id: "productivity", value: "productivity", labels: { "zh-CN": "效率工具", "en-US": "Productivity" } }],
@@ -410,6 +413,18 @@ describe("SubscriptionCalendar dialogs", () => {
     fireEvent.mouseDown(screen.getByRole("tab", { name: "续费/到期" }), { button: 0 });
     expect(screen.getByRole("button", { name: "Aws" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Doctor appointment 09:00" })).not.toBeInTheDocument();
+  });
+
+  it.each([false, true])("hides opted-out tasks from the calendar (mobile=%s)", (mobile) => {
+    mockMobileCalendar(mobile);
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-05-14T12:00:00Z"));
+    taskMocks.tasks = [calendarTask, { ...calendarTask, id: "hidden-task", title: "Hidden reminder", showInCalendar: false }];
+    renderCalendar([]);
+    fireEvent.mouseDown(screen.getByRole("tab", { name: "提醒" }), { button: 0 });
+    expect(screen.queryByText("Hidden reminder")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Hidden reminder 09:00" })).not.toBeInTheDocument();
+    expect(screen.getAllByText("Doctor appointment").length).toBeGreaterThan(0);
   });
 
   it("shows only task entries in the mobile reminder agenda and day drawer", () => {

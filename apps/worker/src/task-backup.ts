@@ -50,14 +50,14 @@ export async function taskImportStatements(
     env.DB.prepare(`DELETE FROM task_completions WHERE user_id = ?
       AND task_id IN (SELECT json_extract(value, '$.id') FROM json_each(?))`).bind(userId, json),
     env.DB.prepare(`INSERT INTO tasks (${TASK_COLUMNS})
-      SELECT json_extract(value, '$.id'), ?, json_extract(value, '$.title'), json_extract(value, '$.notes'),
+      SELECT json_extract(value, '$.showInCalendar'), json_extract(value, '$.id'), ?, json_extract(value, '$.title'), json_extract(value, '$.notes'),
         json_extract(value, '$.enabled'), json_extract(value, '$.timezone'), json_extract(value, '$.reminderTime'),
         json_extract(value, '$.recurrenceType'), json_extract(value, '$.recurrenceConfig'),
         json_extract(value, '$.repeatReminderEnabled'), json_extract(value, '$.repeatReminderIntervalMinutes'),
         json_extract(value, '$.startDate'), json_extract(value, '$.endDate'),
         json_extract(value, '$.createdAt'), json_extract(value, '$.updatedAt')
       FROM json_each(?) WHERE true
-      ON CONFLICT(id) DO UPDATE SET title = excluded.title, notes = excluded.notes, enabled = excluded.enabled,
+      ON CONFLICT(id) DO UPDATE SET show_in_calendar = excluded.show_in_calendar, title = excluded.title, notes = excluded.notes, enabled = excluded.enabled,
         timezone = excluded.timezone, reminder_time = excluded.reminder_time, recurrence_type = excluded.recurrence_type,
         recurrence_config_json = excluded.recurrence_config_json, repeat_reminder_enabled = excluded.repeat_reminder_enabled,
         repeat_reminder_interval_minutes = excluded.repeat_reminder_interval_minutes, start_date = excluded.start_date,

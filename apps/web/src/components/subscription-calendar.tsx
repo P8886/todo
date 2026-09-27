@@ -8,14 +8,14 @@
  * 否则浏览器时区会导致续费日期跨日。
  */
 
-import { useState, useMemo } from 'react';
+import { lazy, Suspense, useState, useMemo } from 'react';
 import type { ApiTask, ApiTaskCompletion, ApiTaskOccurrence, TaskCreateBody } from '@renewlet/shared/schemas/tasks';
 import { isTaskOccurrenceOnDate } from '@renewlet/shared/tasks';
 import type { Subscription, SubscriptionCollectionItem } from '@/types/subscription';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { ChevronLeft, ChevronRight, CalendarDays } from 'lucide-react';
-import { TaskFormDialog } from '@/components/task-form-dialog';
+const TaskFormDialog = lazy(() => import('@/components/task-form-dialog').then((module) => ({ default: module.TaskFormDialog })));
 import { TaskListCard } from '@/components/task-list-card';
 import { toast } from '@/components/ui/sonner';
 import { useExchangeRates } from '@/hooks/use-exchange-rates';
@@ -103,7 +103,7 @@ export const SubscriptionCalendar = ({
   const [selectedDaySubs, setSelectedDaySubs] = useState<CalendarDaySubscriptions | null>(null);
   const [calendarView, setCalendarView] = useState<'renewals' | 'tasks'>('renewals');
   const [taskDialogOpen, setTaskDialogOpen] = useState(false);
-  const [editingTask, setEditingTask] = useState<ApiTask | null>(null);
+  const [editingTask, setEditingTask] = useState<ApiTask | ApiTaskOccurrence | null>(null);
   const [yearPickerOpen, setYearPickerOpen] = useState(false);
   const [monthPickerOpen, setMonthPickerOpen] = useState(false);
   const [yearRangeStart, setYearRangeStart] = useState(() => Math.floor(new Date().getFullYear() / 12) * 12);
@@ -152,7 +152,7 @@ export const SubscriptionCalendar = ({
     for (const day of calendarDays) {
       const dateKey = format(day, 'yyyy-MM-dd');
       const occurrences = tasks
-        .filter((task) => task.enabled && isTaskOccurrenceOnDate(task, dateKey))
+        .filter((task) => task.enabled && task.showInCalendar && isTaskOccurrenceOnDate(task, dateKey))
         .map((task) => {
           const completion = completionByOccurrence.get(`${task.id}:${dateKey}`);
           return {
@@ -236,7 +236,7 @@ export const SubscriptionCalendar = ({
     setDayListOpen(true);
   };
 
-  const handleEditTask = (task: ApiTask) => {
+  const handleEditTask = (task: ApiTask | ApiTaskOccurrence) => {
     setDayListOpen(false);
     setEditingTask(task);
     setTaskDialogOpen(true);
@@ -764,13 +764,15 @@ export const SubscriptionCalendar = ({
         today={today}
         isMobile={isMobileCalendar}
       />
-      <TaskFormDialog
-        open={taskDialogOpen}
+      <Suspense fallback={null}>
+        <TaskFormDialog
+          open={taskDialogOpen}
         onOpenChange={handleTaskDialogOpenChange}
         task={editingTask}
         submitting={updateTask.isPending}
-        onSubmit={handleSaveTask}
-      />
+          onSubmit={handleSaveTask}
+        />
+      </Suspense>
     </>
   );
 };

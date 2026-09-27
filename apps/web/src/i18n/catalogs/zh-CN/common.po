@@ -551,7 +551,7 @@ msgstr "紫"
 #. js-lingui-explicit-id
 #: src/i18n/descriptors/common.ts:54
 msgid "nav.statistics"
-msgstr "统计"
+msgstr "订阅统计"
 
 #. js-lingui-explicit-id
 #: src/i18n/descriptors/common.ts:126

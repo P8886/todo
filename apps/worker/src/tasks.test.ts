@@ -7,7 +7,7 @@ import type { Env, TaskRow } from "./types";
 import { applyImport } from "./import-export";
 import { taskBackupSchema } from "@renewlet/shared/schemas/tasks";
 import { readTaskBackup, taskImportStatements, importedTaskId } from "./task-backup";
-import { getTask, toApiTask, readTaskCompletions } from "./tasks";
+import { getTask, toApiTask, readTaskCompletions, completeTaskOccurrence, uncompleteTaskOccurrence, updateTask } from "./tasks";
 import { runScheduledTaskNotifications } from "./task-notifications";
 import * as taskSchedule from "@renewlet/shared/tasks";
 
@@ -18,6 +18,7 @@ vi.mock("./auth", () => ({ requireAuth: async () => ({ user: { id: "user-a" } })
 
 const databases: DatabaseSync[] = [];
 afterEach(() => {
+  vi.useRealTimers();
   channelMocks.sendChannels.mockReset();
   for (const database of databases.splice(0)) database.close();
 });
@@ -131,6 +132,7 @@ describe("Cloudflare task storage", () => {
       title: "Submit report",
       notes: null,
       enabled: 1,
+      show_in_calendar: 1,
       timezone: "Asia/Shanghai",
       reminder_time: "18:00",
       recurrence_type: "daily",
@@ -322,4 +324,45 @@ it("sends both channels once without calculating display-only next occurrences d
   } finally {
     nextOccurrence.mockRestore();
   }
+});
+
+describe("task calendar visibility and early completion", () => {
+  it("defaults migrated tasks to visible and preserves hiding through update and backup restore", async () => {
+    const database = migratedDatabase("0044_public_status_filters.sql");
+    insertUser(database, "user-a");
+    insertTask(database, "task-a", "user-a");
+    database.exec(readFileSync(resolve(import.meta.dirname, "../migrations/0045_task_show_in_calendar.sql"), "utf8"));
+    const env = envForDatabase(database);
+    expect(toApiTask((await getTask(env, "user-a", "task-a"))!).showInCalendar).toBe(true);
+    await updateTask(new Request("https://example.test/api/app/tasks/task-a", {
+      method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ showInCalendar: false }),
+    }), env, "task-a");
+    const backup = await readTaskBackup(env, "user-a");
+    expect(backup.tasks[0]?.showInCalendar).toBe(false);
+    database.prepare("UPDATE tasks SET show_in_calendar = 1 WHERE id = 'task-a'").run();
+    await env.DB.batch(await taskImportStatements(env, "user-a", backup, "replace"));
+    expect(toApiTask((await getTask(env, "user-a", "task-a"))!).showInCalendar).toBe(false);
+    expect(database.prepare("PRAGMA foreign_key_check").all()).toEqual([]);
+  });
+
+  it("completes and cancels a future occurrence without changing today and rejects invalid dates", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-09-16T10:00:00Z"));
+    const database = migratedDatabase();
+    insertUser(database, "user-a");
+    insertTask(database, "task-a", "user-a");
+    const env = envForDatabase(database);
+    const request = new Request("https://example.test");
+    await completeTaskOccurrence(request, env, "task-a", "2026-09-17");
+    await completeTaskOccurrence(request, env, "task-a", "2026-09-17");
+    expect(database.prepare("SELECT occurrence_date FROM task_completions").all()).toEqual([{ occurrence_date: "2026-09-17" }]);
+    for (const date of ["2026-09-15", "2026-99-99", "not-a-date"]) {
+      await expect(completeTaskOccurrence(request, env, "task-a", date)).rejects.toMatchObject({ status: 400 });
+    }
+    database.prepare("UPDATE tasks SET recurrence_type = 'weekly' WHERE id = 'task-a'").run();
+    await expect(completeTaskOccurrence(request, env, "task-a", "2026-09-18")).rejects.toMatchObject({ status: 400 });
+    database.prepare("UPDATE tasks SET recurrence_type = 'daily' WHERE id = 'task-a'").run();
+    await uncompleteTaskOccurrence(request, env, "task-a", "2026-09-17");
+    expect(database.prepare("SELECT COUNT(*) AS count FROM task_completions").get()?.["count"]).toBe(0);
+  });
 });

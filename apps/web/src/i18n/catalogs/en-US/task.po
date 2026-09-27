@@ -210,6 +210,18 @@ msgstr "Mark complete"
 
 #. js-lingui-explicit-id
 #: src/i18n/descriptors/task.ts:9
+msgid "tasks.showInCalendar"
+msgstr "Show in calendar"
+
+#. js-lingui-explicit-id
+msgid "tasks.completionDate"
+msgstr "Task occurrence date"
+
+#. js-lingui-explicit-id
+msgid "tasks.selectOccurrenceDate"
+msgstr "Select today or a future date matching the task schedule."
+
+#. js-lingui-explicit-id
 msgid "tasks.title"
 msgstr "Title"
 

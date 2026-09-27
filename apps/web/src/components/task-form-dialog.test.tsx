@@ -1,0 +1,71 @@
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { ApiTaskCompletion, ApiTaskOccurrence } from "@renewlet/shared/schemas/tasks";
+import { TaskFormDialog } from "./task-form-dialog";
+
+const mocks = vi.hoisted(() => ({
+  complete: vi.fn(),
+  completions: [] as ApiTaskCompletion[],
+}));
+vi.mock("@/hooks/use-settings", () => ({ useSettings: () => ({ data: { timezone: "Asia/Shanghai" } }) }));
+vi.mock("@/hooks/use-zoned-today", () => ({ useZonedToday: () => "2026-09-27" }));
+vi.mock("@/hooks/use-tasks", () => ({
+  useTaskCompletions: () => ({ data: mocks.completions, isPending: false, isError: false }),
+  useSetTaskCompleted: () => ({ mutateAsync: mocks.complete, isPending: false }),
+}));
+
+const task: ApiTaskOccurrence = {
+  id: "task-1", title: "Future report", enabled: true, showInCalendar: false,
+  timezone: "Asia/Shanghai", reminderTime: "09:00", recurrenceType: "weekly",
+  recurrenceConfig: { weekdays: [] }, repeatReminderEnabled: false,
+  repeatReminderIntervalMinutes: 30, startDate: "2026-09-27", endDate: null,
+  nextOccurrenceDate: "2026-09-27", occurrenceDate: "2026-10-04",
+  completed: false, completedAt: null, createdAt: "2026-09-27T00:00:00Z", updatedAt: "2026-09-27T00:00:00Z",
+};
+
+describe("TaskFormDialog", () => {
+  beforeEach(() => {
+    mocks.complete.mockReset().mockResolvedValue(undefined);
+    mocks.completions = [];
+  });
+
+  it("defaults to calendar visibility and saves the switch using the shared date/time pickers", async () => {
+    const onSubmit = vi.fn().mockResolvedValue(undefined);
+    render(<TaskFormDialog open onOpenChange={vi.fn()} task={null} submitting={false} onSubmit={onSubmit} />);
+    expect(screen.getByRole("switch", { name: "展示在日历中" })).toBeChecked();
+    expect(document.getElementById("task-start-date")?.tagName).toBe("BUTTON");
+    expect(document.getElementById("task-end-date")?.tagName).toBe("BUTTON");
+    fireEvent.change(screen.getByLabelText("标题"), { target: { value: "New task" } });
+    fireEvent.click(screen.getByRole("button", { name: "提醒时间 09:00" }));
+    expect(onSubmit).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: /18:00/ }));
+    fireEvent.click(screen.getByRole("switch", { name: "展示在日历中" }));
+    fireEvent.click(screen.getByRole("button", { name: "保存" }));
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({
+      showInCalendar: false, reminderTime: "18:00", startDate: "2026-09-27",
+    })));
+  });
+
+  it("completes the opened future occurrence without submitting edited task fields", async () => {
+    const onSubmit = vi.fn();
+    render(<TaskFormDialog open onOpenChange={vi.fn()} task={task} submitting={false} onSubmit={onSubmit} />);
+    expect(screen.getByRole("switch", { name: "展示在日历中" })).not.toBeChecked();
+    fireEvent.click(screen.getByRole("checkbox", { name: "标记完成" }));
+    await waitFor(() => expect(mocks.complete).toHaveBeenCalledWith({ id: "task-1", occurrenceDate: "2026-10-04", completed: true }));
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+
+  it("allows cancelling an early completion", async () => {
+    mocks.completions = [{ id: "done-1", taskId: task.id, title: task.title, occurrenceDate: task.occurrenceDate,
+      completedAt: "2026-09-27T00:00:00Z", createdAt: "2026-09-27T00:00:00Z" }];
+    render(<TaskFormDialog open onOpenChange={vi.fn()} task={task} submitting={false} onSubmit={vi.fn()} />);
+    expect(screen.getByRole("checkbox", { name: "标记完成" })).toBeChecked();
+    fireEvent.click(screen.getByRole("checkbox", { name: "标记完成" }));
+    await waitFor(() => expect(mocks.complete).toHaveBeenCalledWith({ id: task.id, occurrenceDate: task.occurrenceDate, completed: false }));
+  });
+
+  it("does not enable completion for a date outside the recurrence schedule", () => {
+    render(<TaskFormDialog open onOpenChange={vi.fn()} task={{ ...task, occurrenceDate: "2026-10-05" }} submitting={false} onSubmit={vi.fn()} />);
+    expect(screen.getByRole("checkbox", { name: "标记完成" })).toBeDisabled();
+  });
+});

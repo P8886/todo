@@ -12,6 +12,7 @@ function task(patch: Partial<ApiTask> = {}): ApiTask {
     id: "task-1",
     title: "Submit report",
     enabled: true,
+    showInCalendar: true,
     timezone: "Asia/Shanghai",
     reminderTime: "18:00",
     recurrenceType: "daily",

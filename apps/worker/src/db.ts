@@ -135,6 +135,7 @@ const notificationJobColumnNames = [
 ] as const;
 
 export const TASK_COLUMN_NAMES = [
+  "show_in_calendar",
   "id",
   "user_id",
   "title",

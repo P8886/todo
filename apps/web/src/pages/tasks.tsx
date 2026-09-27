@@ -1,10 +1,10 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useMemo, useState, type ReactNode } from "react";
 import { Temporal } from "@js-temporal/polyfill";
 import { ChevronDown, Circle, ListTodo, Plus, Search } from "lucide-react";
 import { nextTaskOccurrenceDate, taskLocalDate, taskScheduleOccurrence } from "@renewlet/shared/tasks";
 import type { ApiTask, ApiTaskCompletion, ApiTaskOccurrence, TaskCreateBody } from "@renewlet/shared/schemas/tasks";
 import { Header } from "@/components/header";
-import { TaskFormDialog } from "@/components/task-form-dialog";
+const TaskFormDialog = lazy(() => import("@/components/task-form-dialog").then((module) => ({ default: module.TaskFormDialog })));
 import { TaskListCard } from "@/components/task-list-card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -131,7 +131,7 @@ export default function TasksPage() {
   const deleteTask = useDeleteTask();
   const setCompleted = useSetTaskCompleted();
   const [dialogOpen, setDialogOpen] = useState(false);
-  const [editingTask, setEditingTask] = useState<ApiTask | null>(null);
+  const [editingTask, setEditingTask] = useState<ApiTask | ApiTaskOccurrence | null>(null);
   const [activeView, setActiveView] = useState<TaskListView>("todo");
   const [timeRange, setTimeRange] = useState<TaskTimeRange>("today");
   const [searchQuery, setSearchQuery] = useState("");
@@ -187,7 +187,7 @@ export default function TasksPage() {
     setDialogOpen(true);
   };
 
-  const openEdit = (task: ApiTask) => {
+  const openEdit = (task: ApiTask | ApiTaskOccurrence) => {
     setEditingTask(task);
     setDialogOpen(true);
   };
@@ -362,13 +362,15 @@ export default function TasksPage() {
           </>
         )}
       </main>
-      <TaskFormDialog
-        open={dialogOpen}
+      <Suspense fallback={null}>
+        <TaskFormDialog
+          open={dialogOpen}
         onOpenChange={setDialogOpen}
         task={editingTask}
         submitting={createTask.isPending || updateTask.isPending}
-        onSubmit={saveTask}
-      />
+          onSubmit={saveTask}
+        />
+      </Suspense>
     </div>
   );
 }
