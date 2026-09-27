@@ -9,6 +9,7 @@ import { taskBackupSchema } from "@renewlet/shared/schemas/tasks";
 import { readTaskBackup, taskImportStatements, importedTaskId } from "./task-backup";
 import { getTask, toApiTask, readTaskCompletions } from "./tasks";
 import { runScheduledTaskNotifications } from "./task-notifications";
+import * as taskSchedule from "@renewlet/shared/tasks";
 
 const channelMocks = vi.hoisted(() => ({ sendChannels: vi.fn() }));
 vi.mock("./notification-channel-send", () => ({ sendChannels: channelMocks.sendChannels }));
@@ -290,4 +291,35 @@ it("accepts the task snapshot through the import API", async () => {
     body: JSON.stringify({ payload: { source: "renewlet", subscriptions: [], taskBackup: backup }, conflictMode: "replace" }) });
   expect((await applyImport(request, env)).status).toBe(200);
   expect((await getTask(env, "user-a", "task-a"))?.title).toBe("Restored through API");
+});
+
+it("sends both channels once without calculating display-only next occurrences during cron", async () => {
+  const database = migratedDatabase();
+  insertUser(database, "user-a");
+  for (let index = 0; index < 17; index += 1) {
+    insertTask(database, `task-future-${index}`, "user-a");
+  }
+  database.prepare("UPDATE tasks SET recurrence_type = 'monthly', start_date = '2026-10-01'").run();
+  insertTask(database, "task-due", "user-a");
+  const settings = createDefaultAppSettings();
+  settings.enabledChannels = ["wechat", "email"];
+  database.prepare("INSERT INTO settings (user_id, settings_json, created_at, updated_at) VALUES (?, ?, ?, ?)")
+    .run("user-a", JSON.stringify(settings), "2026-09-16T00:00:00Z", "2026-09-16T00:00:00Z");
+  channelMocks.sendChannels.mockResolvedValue({ attempted: ["wechat", "email"], succeeded: ["wechat", "email"], failed: [] });
+  const nextOccurrence = vi.spyOn(taskSchedule, "nextTaskOccurrenceDate");
+  try {
+    const env = envForDatabase(database);
+    const now = new Date("2026-09-16T10:00:30Z");
+    await runScheduledTaskNotifications(env, now);
+    await runScheduledTaskNotifications(env, now);
+    expect(nextOccurrence).not.toHaveBeenCalled();
+    expect(channelMocks.sendChannels).toHaveBeenCalledTimes(1);
+    expect(channelMocks.sendChannels.mock.calls[0]?.[1]).toEqual(["wechat", "email"]);
+    const jobs = database.prepare("SELECT source_id, status, result_json FROM notification_jobs").all();
+    expect(jobs).toHaveLength(1);
+    expect(jobs[0]).toMatchObject({ source_id: "task-due", status: "sent" });
+    expect(JSON.parse(String(jobs[0]?.["result_json"])).channels.succeeded).toEqual(["wechat", "email"]);
+  } finally {
+    nextOccurrence.mockRestore();
+  }
 });

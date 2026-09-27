@@ -156,8 +156,10 @@ export async function getTask(env: Env, userId: string, id: string): Promise<Tas
     .bind(userId, id).first<TaskRow>();
 }
 
-export function toApiTask(row: TaskRow, now = new Date()): ApiTask {
-  const base = apiTaskSchema.omit({ nextOccurrenceDate: true }).parse({
+const taskDefinitionSchema = apiTaskSchema.omit({ nextOccurrenceDate: true });
+
+export function toTaskDefinition(row: TaskRow) {
+  return taskDefinitionSchema.parse({
     id: row.id,
     title: row.title,
     ...(row.notes ? { notes: row.notes } : {}),
@@ -173,6 +175,10 @@ export function toApiTask(row: TaskRow, now = new Date()): ApiTask {
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   });
+}
+
+export function toApiTask(row: TaskRow, now = new Date()): ApiTask {
+  const base = toTaskDefinition(row);
   const today = taskLocalDate(now, base.timezone);
   return apiTaskSchema.parse({ ...base, nextOccurrenceDate: nextTaskOccurrenceDate(base, today) });
 }

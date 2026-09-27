@@ -3,7 +3,7 @@ import { getTaskReminderDecision, isTaskOccurrenceOnDate, taskLocalDate } from "
 import { accountContentLocale, serverFormat, serverText } from "./server-i18n";
 import { getSettings, TASK_COLUMNS } from "./db";
 import type { Env, TaskRow } from "./types";
-import { getTask, toApiTask } from "./tasks";
+import { getTask, toTaskDefinition } from "./tasks";
 import { sendChannels } from "./notification-channel-send";
 import {
   NOTIFICATION_CRON_WINDOW_MINUTES,
@@ -50,7 +50,7 @@ export async function runScheduledTaskNotifications(env: Env, now = new Date()):
 }
 
 async function processTaskReminder(env: Env, candidate: TaskRow, now: Date): Promise<void> {
-  const task = toApiTask(candidate, now);
+  const task = toTaskDefinition(candidate);
   const decision = getTaskReminderDecision(task, now, NOTIFICATION_CRON_WINDOW_MINUTES);
   if (!decision?.due) return;
   const schedule: ScheduleOccurrence = {
@@ -73,7 +73,7 @@ async function processTaskReminder(env: Env, candidate: TaskRow, now: Date): Pro
   const skipReason = await taskSkipReason(env, latestRow, candidate.user_id, decision.occurrenceDate, now);
   const settings = await getSettings(env, candidate.user_id);
   const locale = accountContentLocale(settings.localePreference);
-  const latestTask = latestRow ? toApiTask(latestRow, now) : task;
+  const latestTask = latestRow ? toTaskDefinition(latestRow) : task;
   const message = taskNotificationMessage(latestTask.title, latestTask.reminderTime, decision.repeatIndex, now, latestTask.timezone, locale);
 
   if (skipReason || settings.enabledChannels.length === 0) {
@@ -175,7 +175,7 @@ async function taskSkipReason(
   now: Date,
 ): Promise<string> {
   if (!row) return "task_deleted";
-  const task = toApiTask(row);
+  const task = toTaskDefinition(row);
   if (!task.enabled) return "task_disabled";
   if (taskLocalDate(now, task.timezone) !== occurrenceDate || !isTaskOccurrenceOnDate(task, occurrenceDate)) {
     return "task_occurrence_expired";
