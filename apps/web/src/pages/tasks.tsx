@@ -277,7 +277,7 @@ export default function TasksPage() {
                 </Button>
               </div>
             </div>
-            <div className="grid gap-2">
+            <div className="grid gap-2 sm:justify-self-end">
               <span className="text-sm font-medium text-muted-foreground">{t("tasks.timeRange")}</span>
               <div role="group" aria-label={t("tasks.timeRange")} className="flex w-fit max-w-full flex-wrap gap-1 rounded-lg bg-muted p-1">
                 {TASK_TIME_RANGES.map(({ value, label }) => (

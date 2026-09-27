@@ -234,32 +234,34 @@ function HistoryRow({ job, selected, onSelect }: { job: NotificationHistoryJob; 
       onClick={onSelect}
       data-testid="notification-history-row"
       className={cn(
-        "grid w-full min-w-0 grid-cols-1 gap-2 border-b border-border px-4 py-3 text-left transition-colors last:border-b-0 sm:grid-cols-[minmax(0,1fr)_auto_auto_minmax(110px,160px)] sm:items-center",
+        "grid w-full min-w-0 gap-2 border-b border-border px-4 py-3 text-left transition-colors last:border-b-0",
         selected ? "bg-primary/5" : "hover:bg-secondary/50",
       )}
     >
-      <div className="min-w-0">
-        <Badge variant="secondary" className="mb-1.5 w-fit">
+      <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
+        <Badge variant="secondary" className="w-fit shrink-0">
           {t(job.sourceType === "task" ? "notification.source.task" : "notification.source.subscription")}
         </Badge>
-        <TruncatedTooltipText
-          as="div"
-          text={formatSchedule(
+        <Badge variant="outline" className={cn("w-fit shrink-0 gap-1", getStatusClass(job.status))}>
+          <StatusIcon status={job.status} />
+          {t(`notification.status.${job.status}`)}
+        </Badge>
+      </div>
+      <div className="min-w-0">
+        <div className="wrap-break-word text-sm font-medium text-foreground">
+          {formatSchedule(
             job.scheduledLocalDate,
             job.scheduledLocalTime,
             job.timeZone,
             job.scheduledInstantUtc,
           )}
-          className="text-sm font-medium text-foreground"
-        />
+        </div>
         <TruncatedTooltipText as="div" text={reason} className="mt-1 text-xs text-muted-foreground" />
       </div>
-      <Badge variant="outline" className={cn("w-fit shrink-0 gap-1", getStatusClass(job.status))}>
-        <StatusIcon status={job.status} />
-        {t(`notification.status.${job.status}`)}
-      </Badge>
-      <div className="whitespace-nowrap text-xs text-muted-foreground">{t("notification.items", { count: items.length })}</div>
-      <div className="min-w-0 wrap-break-word text-xs text-muted-foreground">{t("notification.attempts", { count: job.attempts })}</div>
+      <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
+        <span className="whitespace-nowrap">{t("notification.items", { count: items.length })}</span>
+        <span className="whitespace-nowrap">{t("notification.attempts", { count: job.attempts })}</span>
+      </div>
     </button>
   );
 }
@@ -437,6 +439,7 @@ export function NotificationHistoryPanel({
             icon={<BellRing className="h-5 w-5 text-primary" />}
             title={t("notification.historyTitle")}
             description={t("notification.historyDescription")}
+            contentClassName="sm:max-w-4xl"
             bodyClassName="flex overflow-hidden px-0 py-0 sm:px-0"
             footer={(
               <Button type="button" onClick={() => setOpen(false)} className="w-full sm:w-auto">
