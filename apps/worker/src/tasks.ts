@@ -268,7 +268,7 @@ function taskBody(row: TaskRow): TaskCreateBody {
 
 export function validateCompletableOccurrence(request: Request, row: TaskRow, occurrenceDate: string): void {
   const task = toApiTask(row);
-  if (!isValidDateOnly(occurrenceDate) || occurrenceDate < taskLocalDate(new Date(), task.timezone) || !isTaskOccurrenceOnDate(task, occurrenceDate)) {
+  if (!isValidDateOnly(occurrenceDate) || !isTaskOccurrenceOnDate(task, occurrenceDate)) {
     throw new HttpError(400, serverText(requestLocale(request), "common.invalidRequestParameters"), "INVALID_TASK_OCCURRENCE");
   }
 }

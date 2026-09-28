@@ -20,7 +20,7 @@ func TestTaskSubtaskCheckInsAndBackup(t *testing.T) {
 	registerRecordHooks(app)
 	user, token := createRouteTestUser(t, app, "subtask-owner")
 	_, otherToken := createRouteTestUser(t, app, "subtask-other")
-	date := todayDateOnly(time.Now().UTC(), "Asia/Shanghai")
+	date := addDateOnly(todayDateOnly(time.Now().UTC(), "Asia/Shanghai"), -2)
 	children := []taskSubtask{}
 	for i := 0; i < 6; i++ {
 		children = append(children, taskSubtask{ID: fmt.Sprintf("card-%d", i), Title: fmt.Sprintf("Test card %d", i+1)})
@@ -101,7 +101,7 @@ func TestTaskSubtaskCheckInsAndBackup(t *testing.T) {
 	if err != nil || len(restored.SubtaskCompletions) != 1 || len(restored.Tasks[0].Subtasks) != 6 || len(restored.Completions) != 0 {
 		t.Fatalf("restore lost partial progress: %+v %v", restored, err)
 	}
-	futurePath := "/api/app/tasks/" + id + "/subtasks/card-0/completions/" + addDateOnly(date, 1)
+	futurePath := "/api/app/tasks/" + id + "/subtasks/card-0/completions/" + addDateOnly(todayDateOnly(time.Now().UTC(), "Asia/Shanghai"), 1)
 	if response := serveTestRequest(t, app, http.MethodPut, futurePath, "", token); response.Code != http.StatusOK {
 		t.Fatal(response.Body.String())
 	}

@@ -219,7 +219,7 @@ msgstr "完成哪一天的待办"
 
 #. js-lingui-explicit-id
 msgid "tasks.selectOccurrenceDate"
-msgstr "请选择今天或未来符合重复规则的待办日期。"
+msgstr "请选择符合重复规则的待办日期。"
 
 #. js-lingui-explicit-id
 msgid "tasks.subtasks"
@@ -404,3 +404,7 @@ msgstr "明天此时"
 #: src/i18n/descriptors/task.ts:4
 msgid "tasks.backupRestored"
 msgstr "待办及完成记录已按所选冲突规则恢复。"
+
+#. js-lingui-explicit-id
+msgid "tasks.monthEndNotice"
+msgstr "所选日期在短月不存在时，会在当月最后一天提醒（例如 31 日在 2 月为 28 日或 29 日）。"

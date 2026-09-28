@@ -98,7 +98,7 @@ export function TaskListCard({ task, occurrence, todayOccurrence, busy, onComple
             <TaskSubtaskChecklist
               task={task}
               occurrenceDate={statusOccurrence.occurrenceDate}
-              disabled={busy === true || statusOccurrence.occurrenceDate !== taskLocalDate(new Date(), task.timezone)}
+              disabled={busy === true || statusOccurrence.occurrenceDate > taskLocalDate(new Date(), task.timezone)}
             />
           ) : null}
         </div>

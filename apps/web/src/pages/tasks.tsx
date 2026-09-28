@@ -226,14 +226,14 @@ export default function TasksPage() {
   };
 
   const renderOccurrence = (task: ApiTaskOccurrence) => {
-    const isToday = task.occurrenceDate === taskLocalDate(new Date(), task.timezone);
+    const canCompleteInList = task.occurrenceDate <= taskLocalDate(new Date(), task.timezone);
     return (
       <TaskListCard
         key={`${task.id}:${task.occurrenceDate}`}
         task={task}
         occurrence={task}
-        busy={isToday && setCompleted.isPending && setCompleted.variables?.id === task.id && setCompleted.variables?.occurrenceDate === task.occurrenceDate}
-        {...(isToday ? { onCompletedChange: (next: boolean) => void toggleCompleted(task.id, task.occurrenceDate, next) } : {})}
+        busy={canCompleteInList && setCompleted.isPending && setCompleted.variables?.id === task.id && setCompleted.variables?.occurrenceDate === task.occurrenceDate}
+        {...(canCompleteInList ? { onCompletedChange: (next: boolean) => void toggleCompleted(task.id, task.occurrenceDate, next) } : {})}
         onEdit={() => openEdit(task)}
       />
     );

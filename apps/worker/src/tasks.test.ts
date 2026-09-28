@@ -428,6 +428,19 @@ describe("subtask check-ins", () => {
     expect(taskBackupSchema.parse({ tasks: backup.tasks.map(({ subtasks, ...task }) => task), completions: [] }).subtaskCompletions).toEqual([]);
   });
 
+  it("allows completing past parent and child occurrences", async () => {
+    const { env } = await setup();
+    vi.setSystemTime(new Date("2026-09-18T10:00:00Z"));
+    await completeTaskOccurrence(request, env, "task-a", "2026-09-16");
+    expect((await readTaskBackup(env, "user-a")).subtaskCompletions).toHaveLength(6);
+    await setTaskSubtaskCompleted(request, env, "task-a", "card-0", "2026-09-16", false);
+    expect((await readTaskBackup(env, "user-a")).completions).toHaveLength(0);
+    await setTaskSubtaskCompleted(request, env, "task-a", "card-0", "2026-09-16", true);
+    expect((await readTaskBackup(env, "user-a")).completions[0]?.occurrenceDate).toBe("2026-09-16");
+    await uncompleteTaskOccurrence(request, env, "task-a", "2026-09-16");
+    expect((await readTaskBackup(env, "user-a")).subtaskCompletions).toHaveLength(0);
+  });
+
   it("rolls back the child check-in if automatic parent completion fails", async () => {
     const { database, env } = await setup();
     for (const child of children.slice(0, 5)) await setTaskSubtaskCompleted(request, env, "task-a", child.id, "2026-09-16", true);

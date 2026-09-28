@@ -59,7 +59,7 @@ export function TaskFormDialog({ open, onOpenChange, task, submitting, onSubmit 
   const completionsQuery = useTaskCompletions();
   const setCompleted = useSetTaskCompleted();
   const completion = completionsQuery.data?.find((item) => item.taskId === task?.id && item.occurrenceDate === completionDate);
-  const canComplete = task !== null && completionDate >= today && isTaskOccurrenceOnDate(task, completionDate);
+  const canComplete = task !== null && completionDate !== "" && isTaskOccurrenceOnDate(task, completionDate);
   const [startDate, setStartDate] = useState<string>(today);
   const [endDate, setEndDate] = useState("");
   const [reminderTime, setReminderTime] = useState("09:00");
@@ -75,7 +75,7 @@ export function TaskFormDialog({ open, onOpenChange, task, submitting, onSubmit 
     setSubtasks(task ? task.subtasks : []);
     setEnabled(task?.enabled ?? true);
     setShowInCalendar(task?.showInCalendar ?? true);
-    setCompletionDate(task && "occurrenceDate" in task ? task.occurrenceDate : task?.nextOccurrenceDate ?? "");
+    setCompletionDate(task && "occurrenceDate" in task ? task.occurrenceDate : task?.nextOccurrenceDate ?? task?.startDate ?? "");
     setStartDate(task?.startDate ?? today);
     setEndDate(task?.endDate ?? "");
     setReminderTime(task?.reminderTime ?? "09:00");
@@ -155,7 +155,11 @@ export function TaskFormDialog({ open, onOpenChange, task, submitting, onSubmit 
           </fieldset>
           <FormFieldRow alignAt="sm" rowClassName="sm:grid-cols-2">
             <FormField id="task-start-date" label={t("tasks.startDate")}>
-              {(field) => <DateOnlyPickerField id={field.id} value={startDate} onChange={(value) => { if (value) setStartDate(value); }} placeholder={t("tasks.startDate")} />}
+              {(field) => <DateOnlyPickerField id={field.id} value={startDate} onChange={(value) => {
+                if (!value) return;
+                setStartDate(value);
+                if (recurrenceType === "monthly" && Number(value.slice(8, 10)) > 28) toast.info(t("tasks.monthEndNotice"));
+              }} placeholder={t("tasks.startDate")} />}
             </FormField>
             <FormField id="task-end-date" label={t("tasks.endDate")}>
               {(field) => <DateOnlyPickerField id={field.id} minDate={startDate} value={endDate} onChange={(value) => setEndDate(value ?? "")} placeholder={t("tasks.endDate")} clearable />}
@@ -169,13 +173,20 @@ export function TaskFormDialog({ open, onOpenChange, task, submitting, onSubmit 
                   id={field.id}
                   className="h-10 rounded-md border border-input bg-background px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   value={recurrenceType}
-                  onChange={(event) => setRecurrenceType(event.target.value as TaskRecurrenceType)}
+                  onChange={(event) => {
+                    const nextType = event.target.value as TaskRecurrenceType;
+                    setRecurrenceType(nextType);
+                    if (nextType === "monthly" && Number(startDate.slice(8, 10)) > 28) toast.info(t("tasks.monthEndNotice"));
+                  }}
                 >
                   {recurrenceTypes.map((type) => <option key={type} value={type}>{t(`tasks.recurrence.${type}`)}</option>)}
                 </select>
               )}
             </FormField>
           </FormFieldRow>
+          {recurrenceType === "monthly" && Number(startDate.slice(8, 10)) > 28 ? (
+            <p role="status" className="text-sm text-muted-foreground">{t("tasks.monthEndNotice")}</p>
+          ) : null}
           <div className="grid gap-2" role="group" aria-label={t("tasks.timePresets")}>
             <p className="text-xs font-medium text-muted-foreground">{t("tasks.timePresets")}</p>
             <div className="flex flex-wrap gap-2">
@@ -246,7 +257,7 @@ export function TaskFormDialog({ open, onOpenChange, task, submitting, onSubmit 
                 value={completionDate}
                 onChange={(value) => { if (value) setCompletionDate(value); }}
                 placeholder={t("tasks.completionDate")}
-                minDate={today > task.startDate ? today : task.startDate}
+                minDate={task.startDate}
                 maxDate={task.endDate ?? undefined}
               />
               <label className="flex items-center gap-2 text-sm">

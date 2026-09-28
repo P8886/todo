@@ -219,7 +219,7 @@ msgstr "Task occurrence date"
 
 #. js-lingui-explicit-id
 msgid "tasks.selectOccurrenceDate"
-msgstr "Select today or a future date matching the task schedule."
+msgstr "Select a date matching the task schedule."
 
 #. js-lingui-explicit-id
 msgid "tasks.subtasks"
@@ -404,3 +404,7 @@ msgstr "Tomorrow at this time"
 #: src/i18n/descriptors/task.ts:4
 msgid "tasks.backupRestored"
 msgstr "Tasks and completion history restored using the selected conflict rule."
+
+#. js-lingui-explicit-id
+msgid "tasks.monthEndNotice"
+msgstr "If the selected day is missing in a month, the reminder moves to that month's last day (for example, February 28 or 29 for the 31st)."

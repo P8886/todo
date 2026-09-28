@@ -499,5 +499,5 @@ func taskOccurrenceIsCurrent(task taskAPI, occurrenceDate string, now time.Time)
 }
 
 func taskOccurrenceIsCompletable(task taskAPI, occurrenceDate string, now time.Time) bool {
-	return occurrenceDate >= todayDateOnly(now, task.Timezone) && isTaskOccurrenceOnDate(task, occurrenceDate)
+	return isTaskOccurrenceOnDate(task, occurrenceDate)
 }
