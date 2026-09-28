@@ -13,7 +13,7 @@ export const messages = [
   msg({ id: "tasks.subtasks", message: "子任务" }),
   msg({ id: "tasks.addSubtask", message: "添加子任务" }),
   msg({ id: "tasks.subtaskTitle", message: "子任务 {index}" }),
-  msg({ id: "tasks.subtaskPlaceholder", message: "手机号或子任务名称" }),
+  msg({ id: "tasks.subtaskPlaceholder", message: "子任务名称" }),
   msg({ id: "tasks.subtaskProgress", message: "子任务 {completed}/{total}" }),
   msg({ id: "tasks.title", message: "标题" }),
   msg({ id: "tasks.notes", message: "备注" }),

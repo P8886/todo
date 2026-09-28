@@ -235,7 +235,7 @@ msgstr "子任务 {index}"
 
 #. js-lingui-explicit-id
 msgid "tasks.subtaskPlaceholder"
-msgstr "手机号或子任务名称"
+msgstr "子任务名称"
 
 #. js-lingui-explicit-id
 msgid "tasks.subtaskProgress"

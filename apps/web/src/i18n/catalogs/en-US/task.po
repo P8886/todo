@@ -235,7 +235,7 @@ msgstr "Subtask {index}"
 
 #. js-lingui-explicit-id
 msgid "tasks.subtaskPlaceholder"
-msgstr "Phone number or subtask name"
+msgstr "Subtask name"
 
 #. js-lingui-explicit-id
 msgid "tasks.subtaskProgress"

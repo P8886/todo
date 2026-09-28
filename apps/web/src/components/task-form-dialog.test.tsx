@@ -66,6 +66,7 @@ describe("TaskFormDialog", () => {
     render(<TaskFormDialog open onOpenChange={vi.fn()} task={null} submitting={false} onSubmit={onSubmit} />);
     fireEvent.change(screen.getByLabelText("标题"), { target: { value: "Mobile check-in" } });
     fireEvent.click(screen.getByRole("button", { name: "添加子任务" }));
+    expect(screen.getByPlaceholderText("子任务名称")).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText("子任务 1"), { target: { value: "Test card A" } });
     fireEvent.click(screen.getByRole("button", { name: "添加子任务" }));
     fireEvent.change(screen.getByLabelText("子任务 2"), { target: { value: "Test card B" } });
