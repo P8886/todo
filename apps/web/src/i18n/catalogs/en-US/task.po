@@ -66,7 +66,7 @@ msgstr "No tasks completed today"
 #. js-lingui-explicit-id
 #: src/i18n/descriptors/task.ts:8
 msgid "tasks.formDescription"
-msgstr "Tasks use your account notification channels and create occurrences in the task time zone."
+msgstr "Tasks remind on selected dates in the task time zone through your enabled notification channels."
 
 #. js-lingui-explicit-id
 #: src/i18n/descriptors/task.ts:42
@@ -293,7 +293,7 @@ msgstr "No tasks yet. Create your first one."
 #. js-lingui-explicit-id
 #: src/i18n/descriptors/task.ts:21
 msgid "tasks.selectWeekdays"
-msgstr "Select weekdays"
+msgstr "Select weekdays (multiple allowed)"
 
 #. js-lingui-explicit-id
 #: src/i18n/descriptors/task.ts:33
@@ -408,3 +408,53 @@ msgstr "Tasks and completion history restored using the selected conflict rule."
 #. js-lingui-explicit-id
 msgid "tasks.monthEndNotice"
 msgstr "If the selected day is missing in a month, the reminder moves to that month's last day (for example, February 28 or 29 for the 31st)."
+
+#. js-lingui-explicit-id
+#: src/i18n/descriptors/task.ts:25
+msgid "tasks.yearLeapNotice"
+msgstr "When February 29 does not exist in a year, remind on February 28."
+
+#. js-lingui-explicit-id
+#: src/i18n/descriptors/task.ts:31
+msgid "tasks.recurrence.yearly"
+msgstr "Yearly"
+
+#. js-lingui-explicit-id
+#: src/i18n/descriptors/task.ts:34
+msgid "tasks.selectMonthDays"
+msgstr "Select monthly reminder days (multiple allowed)"
+
+#. js-lingui-explicit-id
+#: src/i18n/descriptors/task.ts:35
+msgid "tasks.selectYearDates"
+msgstr "Select yearly reminder dates"
+
+#. js-lingui-explicit-id
+#: src/i18n/descriptors/task.ts:36
+msgid "tasks.startDateAnchorHint"
+msgstr "If none are selected, repeat on the corresponding day of the start date."
+
+#. js-lingui-explicit-id
+#: src/i18n/descriptors/task.ts:37
+msgid "tasks.monthDay"
+msgstr "Day {day}"
+
+#. js-lingui-explicit-id
+#: src/i18n/descriptors/task.ts:38
+msgid "tasks.yearMonth"
+msgstr "Month"
+
+#. js-lingui-explicit-id
+#: src/i18n/descriptors/task.ts:39
+msgid "tasks.yearDay"
+msgstr "Day"
+
+#. js-lingui-explicit-id
+#: src/i18n/descriptors/task.ts:40
+msgid "tasks.addYearDate"
+msgstr "Add date"
+
+#. js-lingui-explicit-id
+#: src/i18n/descriptors/task.ts:41
+msgid "tasks.removeYearDate"
+msgstr "Remove {date}"

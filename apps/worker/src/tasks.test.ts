@@ -100,6 +100,48 @@ describe("Cloudflare task storage", () => {
     expect(database.prepare("PRAGMA foreign_key_check").all()).toEqual([]);
   });
 
+  it("preserves tasks and both completion tables while enabling yearly repetition", () => {
+    const database = migratedDatabase("0047_subscription_calendar_visibility.sql");
+    insertUser(database, "user-a");
+    insertTask(database, "task-a", "user-a");
+    database.prepare(`UPDATE tasks SET show_in_calendar = 0,
+      subtasks_json = '[{"id":"child-a","title":"Card A"}]' WHERE id = 'task-a'`).run();
+    database.prepare(`INSERT INTO task_completions (id, task_id, user_id, occurrence_date, completed_at, created_at)
+      VALUES ('done-a', 'task-a', 'user-a', '2026-09-16', '2026-09-16T10:12:00Z', '2026-09-16T10:12:00Z')`).run();
+    database.prepare(`INSERT INTO task_subtask_completions (id, task_id, user_id, subtask_id, occurrence_date, completed_at, created_at)
+      VALUES ('child-done-a', 'task-a', 'user-a', 'child-a', '2026-09-16', '2026-09-16T10:12:00Z', '2026-09-16T10:12:00Z')`).run();
+
+    database.exec(readFileSync(resolve(import.meta.dirname, "../migrations/0048_exclusive_task_yearly_recurrence.sql"), "utf8"));
+    expect(database.prepare("SELECT show_in_calendar, subtasks_json FROM tasks WHERE id = 'task-a'").get()).toEqual({
+      show_in_calendar: 0, subtasks_json: '[{"id":"child-a","title":"Card A"}]',
+    });
+    expect(database.prepare("SELECT COUNT(*) AS count FROM task_completions").get()?.["count"]).toBe(1);
+    expect(database.prepare("SELECT COUNT(*) AS count FROM task_subtask_completions").get()?.["count"]).toBe(1);
+    expect(database.prepare("PRAGMA foreign_key_check").all()).toEqual([]);
+    database.prepare(`UPDATE tasks SET recurrence_type = 'yearly',
+      recurrence_config_json = '{"weekdays":[],"yearDates":["02-29"]}' WHERE id = 'task-a'`).run();
+    database.prepare("DELETE FROM tasks WHERE id = 'task-a'").run();
+    expect(database.prepare("SELECT COUNT(*) AS count FROM task_completions").get()?.["count"]).toBe(0);
+    expect(database.prepare("SELECT COUNT(*) AS count FROM task_subtask_completions").get()?.["count"]).toBe(0);
+  });
+
+  it("stores selected month and year dates through the task API and backup", async () => {
+    const database = migratedDatabase();
+    insertUser(database, "user-a");
+    insertTask(database, "task-a", "user-a");
+    const env = envForDatabase(database);
+    await updateTask(new Request("https://example.test", { method: "PATCH", body: JSON.stringify({
+      recurrenceType: "monthly", recurrenceConfig: { weekdays: [], monthDays: [1, 5, 15] }, startDate: "2026-09-01",
+    }) }), env, "task-a");
+    expect(toApiTask((await getTask(env, "user-a", "task-a"))!).recurrenceConfig.monthDays).toEqual([1, 5, 15]);
+    await updateTask(new Request("https://example.test", { method: "PATCH", body: JSON.stringify({
+      recurrenceType: "yearly", recurrenceConfig: { weekdays: [], yearDates: ["02-29", "12-31"] },
+    }) }), env, "task-a");
+    expect((await readTaskBackup(env, "user-a")).tasks[0]?.recurrenceConfig.yearDates).toEqual(["02-29", "12-31"]);
+    await completeTaskOccurrence(new Request("https://example.test"), env, "task-a", "2027-02-28");
+    expect((await readTaskBackup(env, "user-a")).completions[0]?.occurrenceDate).toBe("2027-02-28");
+  });
+
   it("keeps task definitions separate and enforces one completion per occurrence", () => {
     const database = migratedDatabase();
     insertUser(database, "user-a");
@@ -205,6 +247,29 @@ describe("Cloudflare task storage", () => {
     expect(channelMocks.sendChannels).toHaveBeenCalledTimes(2);
     expect(database.prepare("SELECT COUNT(*) AS count FROM notification_jobs WHERE status = 'sent'").get()?.["count"]).toBe(2);
     expect(database.prepare("SELECT COUNT(*) AS count FROM notification_jobs WHERE status = 'skipped'").get()?.["count"]).toBe(1);
+  });
+
+  it("sends independent reminders only on selected monthly dates", async () => {
+    const database = migratedDatabase();
+    insertUser(database, "user-a");
+    insertTask(database, "task-a", "user-a");
+    database.prepare(`UPDATE tasks SET recurrence_type = 'monthly', start_date = '2026-09-01',
+      recurrence_config_json = '{"weekdays":[],"monthDays":[1,5,15]}', repeat_reminder_enabled = 0
+      WHERE id = 'task-a'`).run();
+    const settings = createDefaultAppSettings();
+    settings.timezone = "Asia/Shanghai";
+    settings.enabledChannels = ["webhook"];
+    database.prepare(`INSERT INTO settings (user_id, settings_json, created_at, updated_at) VALUES (?, ?, ?, ?)`)
+      .run("user-a", JSON.stringify(settings), "2026-09-16T00:00:00Z", "2026-09-16T00:00:00Z");
+    channelMocks.sendChannels.mockResolvedValue({ attempted: ["webhook"], succeeded: ["webhook"], failed: [] });
+    const env = envForDatabase(database);
+    for (const day of [1, 2, 5, 15]) {
+      await runScheduledTaskNotifications(env, new Date(`2026-10-${String(day).padStart(2, "0")}T10:00:30Z`));
+    }
+    expect(channelMocks.sendChannels).toHaveBeenCalledTimes(3);
+    expect(database.prepare("SELECT occurrence_date FROM notification_jobs ORDER BY occurrence_date").all()).toEqual([
+      { occurrence_date: "2026-10-01" }, { occurrence_date: "2026-10-05" }, { occurrence_date: "2026-10-15" },
+    ]);
   });
 
   it("does not schedule disabled or deleted tasks", async () => {

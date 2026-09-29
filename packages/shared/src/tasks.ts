@@ -41,11 +41,26 @@ export function isTaskOccurrenceOnDate(task: TaskScheduleInput, date: string): b
     case "weekdays":
       return current.dayOfWeek <= 5;
     case "weekly":
-      return current.dayOfWeek === start.dayOfWeek;
+      return task.recurrenceConfig.weekdays.length > 0
+        ? task.recurrenceConfig.weekdays.includes(current.dayOfWeek)
+        : current.dayOfWeek === start.dayOfWeek;
     case "custom-weekly":
       return task.recurrenceConfig.weekdays.includes(current.dayOfWeek);
     case "monthly":
-      return current.day === Math.min(start.day, current.daysInMonth);
+      if (task.recurrenceConfig.monthDays === undefined || task.recurrenceConfig.monthDays.length === 0) {
+        return current.day === Math.min(start.day, current.daysInMonth);
+      }
+      return task.recurrenceConfig.monthDays.some((day) => current.day === Math.min(day, current.daysInMonth));
+    case "yearly": {
+      const monthDay = `${String(current.month).padStart(2, "0")}-${String(current.day).padStart(2, "0")}`;
+      const leapFallback = monthDay === "02-28" && current.daysInMonth === 28;
+      const selected = task.recurrenceConfig.yearDates;
+      if (selected === undefined || selected.length === 0) {
+        const anchor = `${String(start.month).padStart(2, "0")}-${String(start.day).padStart(2, "0")}`;
+        return monthDay === anchor || anchor === "02-29" && leapFallback;
+      }
+      return selected.includes(monthDay) || leapFallback && selected.includes("02-29");
+    }
   }
 }
 

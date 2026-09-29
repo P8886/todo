@@ -19,7 +19,9 @@ const (
 )
 
 type taskRecurrenceConfig struct {
-	Weekdays []int `json:"weekdays"`
+	Weekdays  []int    `json:"weekdays"`
+	MonthDays []int    `json:"monthDays,omitempty"`
+	YearDates []string `json:"yearDates,omitempty"`
 }
 
 type taskWriteRequest struct {
@@ -305,6 +307,9 @@ func applyTaskWrite(record *core.Record, body taskWriteRequest, create bool) err
 		if body.RecurrenceConfig.Null {
 			return errors.New("RECURRENCE_CONFIG_REQUIRED")
 		}
+		if err := validateTaskMultiDates(body.RecurrenceConfig.Value); err != nil {
+			return err
+		}
 		record.Set("recurrenceConfig", normalizeTaskRecurrenceConfig(body.RecurrenceConfig.Value))
 	} else if create {
 		return errors.New("RECURRENCE_CONFIG_REQUIRED")
@@ -414,12 +419,50 @@ func normalizeTaskRecurrenceConfig(config taskRecurrenceConfig) taskRecurrenceCo
 		weekdays = append(weekdays, day)
 	}
 	sort.Ints(weekdays)
-	return taskRecurrenceConfig{Weekdays: weekdays}
+	seen = map[int]bool{}
+	monthDays := make([]int, 0, len(config.MonthDays))
+	for _, day := range config.MonthDays {
+		if day < 1 || day > 31 || seen[day] {
+			continue
+		}
+		seen[day] = true
+		monthDays = append(monthDays, day)
+	}
+	sort.Ints(monthDays)
+	seenYearDates := map[string]bool{}
+	yearDates := make([]string, 0, len(config.YearDates))
+	for _, date := range config.YearDates {
+		if !isValidDateOnly("2000-"+date) || seenYearDates[date] {
+			continue
+		}
+		seenYearDates[date] = true
+		yearDates = append(yearDates, date)
+	}
+	sort.Strings(yearDates)
+	return taskRecurrenceConfig{Weekdays: weekdays, MonthDays: monthDays, YearDates: yearDates}
+}
+
+func validateTaskMultiDates(config taskRecurrenceConfig) error {
+	monthDays := map[int]bool{}
+	for _, day := range config.MonthDays {
+		if day < 1 || day > 31 || monthDays[day] {
+			return errors.New("TASK_MONTH_DAYS_INVALID")
+		}
+		monthDays[day] = true
+	}
+	yearDates := map[string]bool{}
+	for _, date := range config.YearDates {
+		if !isValidDateOnly("2000-"+date) || yearDates[date] {
+			return errors.New("TASK_YEAR_DATES_INVALID")
+		}
+		yearDates[date] = true
+	}
+	return nil
 }
 
 func validTaskRecurrenceType(value string) bool {
 	switch value {
-	case "none", "daily", "weekdays", "weekly", "monthly", "custom-weekly":
+	case "none", "daily", "weekdays", "weekly", "monthly", "yearly", "custom-weekly":
 		return true
 	default:
 		return false
@@ -449,9 +492,10 @@ func isTaskOccurrenceOnDate(task taskAPI, date string) bool {
 		return true
 	case "weekdays":
 		return weekday <= 5
-	case "weekly":
-		return current.Weekday() == start.Weekday()
-	case "custom-weekly":
+	case "weekly", "custom-weekly":
+		if len(task.RecurrenceConfig.Weekdays) == 0 {
+			return task.RecurrenceType == "weekly" && current.Weekday() == start.Weekday()
+		}
 		for _, day := range task.RecurrenceConfig.Weekdays {
 			if day == weekday {
 				return true
@@ -461,11 +505,29 @@ func isTaskOccurrenceOnDate(task taskAPI, date string) bool {
 	case "monthly":
 		nextMonth := time.Date(current.Year(), current.Month()+1, 1, 0, 0, 0, 0, time.UTC)
 		lastDay := nextMonth.AddDate(0, 0, -1).Day()
-		anchorDay := start.Day()
-		if anchorDay > lastDay {
-			anchorDay = lastDay
+		days := task.RecurrenceConfig.MonthDays
+		if len(days) == 0 {
+			days = []int{start.Day()}
 		}
-		return current.Day() == anchorDay
+		for _, day := range days {
+			if current.Day() == min(day, lastDay) {
+				return true
+			}
+		}
+		return false
+	case "yearly":
+		monthDay := current.Format("01-02")
+		leapFallback := monthDay == "02-28" && time.Date(current.Year(), time.March, 0, 0, 0, 0, 0, time.UTC).Day() == 28
+		dates := task.RecurrenceConfig.YearDates
+		if len(dates) == 0 {
+			dates = []string{start.Format("01-02")}
+		}
+		for _, date := range dates {
+			if date == monthDay || date == "02-29" && leapFallback {
+				return true
+			}
+		}
+		return false
 	default:
 		return false
 	}

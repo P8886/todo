@@ -66,7 +66,7 @@ msgstr "今天还没有完成记录"
 #. js-lingui-explicit-id
 #: src/i18n/descriptors/task.ts:8
 msgid "tasks.formDescription"
-msgstr "任务会使用账号通知渠道，并按任务时区生成每日 occurrence。"
+msgstr "任务按所选日期和时区提醒，使用账号已启用的通知渠道。"
 
 #. js-lingui-explicit-id
 #: src/i18n/descriptors/task.ts:42
@@ -293,7 +293,7 @@ msgstr "还没有待办，先创建一项。"
 #. js-lingui-explicit-id
 #: src/i18n/descriptors/task.ts:21
 msgid "tasks.selectWeekdays"
-msgstr "选择星期"
+msgstr "选择星期（可多选）"
 
 #. js-lingui-explicit-id
 #: src/i18n/descriptors/task.ts:33
@@ -408,3 +408,53 @@ msgstr "待办及完成记录已按所选冲突规则恢复。"
 #. js-lingui-explicit-id
 msgid "tasks.monthEndNotice"
 msgstr "所选日期在短月不存在时，会在当月最后一天提醒（例如 31 日在 2 月为 28 日或 29 日）。"
+
+#. js-lingui-explicit-id
+#: src/i18n/descriptors/task.ts:25
+msgid "tasks.yearLeapNotice"
+msgstr "所选 2 月 29 日在非闰年不存在时，会在 2 月 28 日提醒。"
+
+#. js-lingui-explicit-id
+#: src/i18n/descriptors/task.ts:31
+msgid "tasks.recurrence.yearly"
+msgstr "每年"
+
+#. js-lingui-explicit-id
+#: src/i18n/descriptors/task.ts:34
+msgid "tasks.selectMonthDays"
+msgstr "选择每月提醒日（可多选）"
+
+#. js-lingui-explicit-id
+#: src/i18n/descriptors/task.ts:35
+msgid "tasks.selectYearDates"
+msgstr "选择每年提醒日期"
+
+#. js-lingui-explicit-id
+#: src/i18n/descriptors/task.ts:36
+msgid "tasks.startDateAnchorHint"
+msgstr "未选择时，按开始日期在该周期内的日期重复。"
+
+#. js-lingui-explicit-id
+#: src/i18n/descriptors/task.ts:37
+msgid "tasks.monthDay"
+msgstr "{day} 日"
+
+#. js-lingui-explicit-id
+#: src/i18n/descriptors/task.ts:38
+msgid "tasks.yearMonth"
+msgstr "月份"
+
+#. js-lingui-explicit-id
+#: src/i18n/descriptors/task.ts:39
+msgid "tasks.yearDay"
+msgstr "日期"
+
+#. js-lingui-explicit-id
+#: src/i18n/descriptors/task.ts:40
+msgid "tasks.addYearDate"
+msgstr "添加日期"
+
+#. js-lingui-explicit-id
+#: src/i18n/descriptors/task.ts:41
+msgid "tasks.removeYearDate"
+msgstr "移除 {date}"

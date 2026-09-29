@@ -126,6 +126,9 @@ func validateTaskBackup(backup *taskBackup) error {
 		if task.RecurrenceConfig.Weekdays == nil || (task.RecurrenceType == "custom-weekly" && len(days) == 0) {
 			return errors.New("TASK_BACKUP_WEEKDAYS_INVALID")
 		}
+		if err := validateTaskMultiDates(task.RecurrenceConfig); err != nil {
+			return err
+		}
 		if _, err := time.Parse(time.RFC3339Nano, task.CreatedAt); err != nil {
 			return err
 		}

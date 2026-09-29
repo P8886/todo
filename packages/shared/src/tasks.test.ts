@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { ApiTask } from "./schemas/tasks";
+import { apiTaskSchema, type ApiTask } from "./schemas/tasks";
 import {
   getTaskReminderDecision,
   isTaskOccurrenceOnDate,
@@ -42,6 +42,47 @@ describe("task recurrence", () => {
     expect(isTaskOccurrenceOnDate(task({ recurrenceType: "custom-weekly", recurrenceConfig: { weekdays: [2, 4] } }), "2026-09-17")).toBe(true);
     expect(isTaskOccurrenceOnDate(task({ recurrenceType: "monthly", startDate: "2026-01-31" }), "2026-02-28")).toBe(true);
     expect(nextTaskOccurrenceDate(task({ recurrenceType: "monthly", startDate: "2026-01-31" }), "2026-02-01")).toBe("2026-02-28");
+  });
+
+  it("schedules separate selected weekdays and month days", () => {
+    const weekly = task({ recurrenceType: "weekly", recurrenceConfig: { weekdays: [1, 5] } });
+    expect(isTaskOccurrenceOnDate(weekly, "2026-09-18")).toBe(true);
+    expect(isTaskOccurrenceOnDate(weekly, "2026-09-21")).toBe(true);
+    expect(isTaskOccurrenceOnDate(weekly, "2026-09-16")).toBe(false);
+
+    const monthly = task({ recurrenceType: "monthly", startDate: "2026-09-01",
+      recurrenceConfig: { weekdays: [], monthDays: [1, 5, 15] } });
+    expect(nextTaskOccurrenceDate(monthly, "2026-10-01", false)).toBe("2026-10-05");
+    expect(nextTaskOccurrenceDate(monthly, "2026-10-05", false)).toBe("2026-10-15");
+    expect(isTaskOccurrenceOnDate(monthly, "2026-10-06")).toBe(false);
+    expect(getTaskReminderDecision(monthly, new Date("2026-10-05T10:00:30Z"))?.occurrenceDate).toBe("2026-10-05");
+    expect(getTaskReminderDecision(monthly, new Date("2026-10-06T10:00:30Z"))).toBeNull();
+  });
+
+  it("clips selected month days and leap dates to the last existing day", () => {
+    const monthly = task({ recurrenceType: "monthly", startDate: "2026-01-01",
+      recurrenceConfig: { weekdays: [], monthDays: [29, 31] } });
+    expect(isTaskOccurrenceOnDate(monthly, "2026-02-28")).toBe(true);
+    expect(isTaskOccurrenceOnDate(monthly, "2026-02-27")).toBe(false);
+    expect(nextTaskOccurrenceDate(monthly, "2026-02-28", false)).toBe("2026-03-29");
+
+    const yearly = task({ recurrenceType: "yearly", startDate: "2024-01-01",
+      recurrenceConfig: { weekdays: [], yearDates: ["02-29", "12-31"] } });
+    expect(isTaskOccurrenceOnDate(yearly, "2024-02-28")).toBe(false);
+    expect(isTaskOccurrenceOnDate(yearly, "2024-02-29")).toBe(true);
+    expect(isTaskOccurrenceOnDate(yearly, "2025-02-28")).toBe(true);
+    expect(isTaskOccurrenceOnDate(yearly, "2025-12-31")).toBe(true);
+    expect(nextTaskOccurrenceDate(yearly, "2025-01-01")).toBe("2025-02-28");
+    expect(isTaskOccurrenceOnDate(task({ recurrenceType: "yearly", startDate: "2024-02-29" }), "2025-02-28")).toBe(true);
+  });
+
+  it("rejects invalid or duplicate selected dates", () => {
+    expect(apiTaskSchema.safeParse(task({ recurrenceType: "monthly",
+      recurrenceConfig: { weekdays: [], monthDays: [1, 1] } })).success).toBe(false);
+    expect(apiTaskSchema.safeParse(task({ recurrenceType: "yearly",
+      recurrenceConfig: { weekdays: [], yearDates: ["02-30"] } })).success).toBe(false);
+    expect(apiTaskSchema.safeParse(task({ recurrenceType: "yearly",
+      recurrenceConfig: { weekdays: [], yearDates: ["02-29", "12-31"] } })).success).toBe(true);
   });
 
   it("respects start and end dates", () => {

@@ -35,8 +35,10 @@ interface TaskFormDialogProps {
   onSubmit: (body: TaskCreateBody) => Promise<void>;
 }
 
-const recurrenceTypes: TaskRecurrenceType[] = ["none", "daily", "weekdays", "weekly", "monthly", "custom-weekly"];
+const recurrenceTypes: TaskRecurrenceType[] = ["none", "daily", "weekdays", "weekly", "monthly", "yearly", "custom-weekly"];
 const weekdays = [1, 2, 3, 4, 5, 6, 7] as const;
+const monthDays = Array.from({ length: 31 }, (_, index) => index + 1);
+const months = Array.from({ length: 12 }, (_, index) => index + 1);
 const reminderPresets = [
   { value: "now", label: "tasks.timePreset.now" },
   { value: "fiveMinutes", label: "tasks.timePreset.fiveMinutes" },
@@ -65,8 +67,20 @@ export function TaskFormDialog({ open, onOpenChange, task, submitting, onSubmit 
   const [reminderTime, setReminderTime] = useState("09:00");
   const [recurrenceType, setRecurrenceType] = useState<TaskRecurrenceType>("none");
   const [selectedWeekdays, setSelectedWeekdays] = useState<number[]>([]);
+  const [selectedMonthDays, setSelectedMonthDays] = useState<number[]>([]);
+  const [selectedYearDates, setSelectedYearDates] = useState<string[]>([]);
+  const [yearMonth, setYearMonth] = useState(1);
+  const [yearDay, setYearDay] = useState(1);
   const [repeatEnabled, setRepeatEnabled] = useState(false);
   const [repeatInterval, setRepeatInterval] = useState(30);
+  const yearMonthDayCount = new Date(Date.UTC(2000, yearMonth, 0)).getUTCDate();
+  const yearDate = `${String(yearMonth).padStart(2, "0")}-${String(yearDay).padStart(2, "0")}`;
+  const monthEndWouldApply = selectedMonthDays.length > 0
+    ? selectedMonthDays.some((day) => day > 28)
+    : Number(startDate.slice(8, 10)) > 28;
+  const yearLeapWouldApply = selectedYearDates.length > 0
+    ? selectedYearDates.includes("02-29")
+    : startDate.slice(5) === "02-29";
 
   useEffect(() => {
     if (!open) return;
@@ -81,12 +95,20 @@ export function TaskFormDialog({ open, onOpenChange, task, submitting, onSubmit 
     setReminderTime(task?.reminderTime ?? "09:00");
     setRecurrenceType(task?.recurrenceType ?? "none");
     setSelectedWeekdays(task?.recurrenceConfig.weekdays ?? []);
+    setSelectedMonthDays(task?.recurrenceConfig.monthDays ?? []);
+    setSelectedYearDates(task?.recurrenceConfig.yearDates ?? []);
+    setYearMonth(Number((task?.startDate ?? today).slice(5, 7)));
+    setYearDay(Number((task?.startDate ?? today).slice(8, 10)));
     setRepeatEnabled(task?.repeatReminderEnabled ?? false);
     setRepeatInterval(task?.repeatReminderIntervalMinutes ?? 30);
   }, [open, task, today]);
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    const recurrenceConfig: TaskCreateBody["recurrenceConfig"] = { weekdays: [] };
+    if (recurrenceType === "weekly" || recurrenceType === "custom-weekly") recurrenceConfig.weekdays = selectedWeekdays;
+    if (recurrenceType === "monthly") recurrenceConfig.monthDays = selectedMonthDays;
+    if (recurrenceType === "yearly") recurrenceConfig.yearDates = selectedYearDates;
     await onSubmit({
       title,
       notes: notes.trim() ? notes : null,
@@ -95,7 +117,7 @@ export function TaskFormDialog({ open, onOpenChange, task, submitting, onSubmit 
       subtasks,
       reminderTime,
       recurrenceType,
-      recurrenceConfig: { weekdays: recurrenceType === "custom-weekly" ? selectedWeekdays : [] },
+      recurrenceConfig,
       repeatReminderEnabled: repeatEnabled,
       repeatReminderIntervalMinutes: repeatInterval,
       startDate,
@@ -107,6 +129,19 @@ export function TaskFormDialog({ open, onOpenChange, task, submitting, onSubmit 
     setSelectedWeekdays((current) => checked
       ? [...current, day].sort((a, b) => a - b)
       : current.filter((value) => value !== day));
+  };
+
+  const toggleMonthDay = (day: number, checked: boolean) => {
+    setSelectedMonthDays((current) => checked
+      ? [...current, day].sort((left, right) => left - right)
+      : current.filter((value) => value !== day));
+    if (checked && day > 28) toast.info(t("tasks.monthEndNotice"));
+  };
+
+  const addYearDate = () => {
+    if (selectedYearDates.includes(yearDate)) return;
+    setSelectedYearDates((current) => [...current, yearDate].sort());
+    if (yearDate === "02-29") toast.info(t("tasks.yearLeapNotice"));
   };
 
   const applyReminderPreset = (preset: TaskReminderPreset) => {
@@ -158,7 +193,8 @@ export function TaskFormDialog({ open, onOpenChange, task, submitting, onSubmit 
               {(field) => <DateOnlyPickerField id={field.id} value={startDate} onChange={(value) => {
                 if (!value) return;
                 setStartDate(value);
-                if (recurrenceType === "monthly" && Number(value.slice(8, 10)) > 28) toast.info(t("tasks.monthEndNotice"));
+                if (recurrenceType === "monthly" && selectedMonthDays.length === 0 && Number(value.slice(8, 10)) > 28) toast.info(t("tasks.monthEndNotice"));
+                if (recurrenceType === "yearly" && selectedYearDates.length === 0 && value.slice(5) === "02-29") toast.info(t("tasks.yearLeapNotice"));
               }} placeholder={t("tasks.startDate")} />}
             </FormField>
             <FormField id="task-end-date" label={t("tasks.endDate")}>
@@ -176,7 +212,8 @@ export function TaskFormDialog({ open, onOpenChange, task, submitting, onSubmit 
                   onChange={(event) => {
                     const nextType = event.target.value as TaskRecurrenceType;
                     setRecurrenceType(nextType);
-                    if (nextType === "monthly" && Number(startDate.slice(8, 10)) > 28) toast.info(t("tasks.monthEndNotice"));
+                    if (nextType === "monthly" && monthEndWouldApply) toast.info(t("tasks.monthEndNotice"));
+                    if (nextType === "yearly" && yearLeapWouldApply) toast.info(t("tasks.yearLeapNotice"));
                   }}
                 >
                   {recurrenceTypes.map((type) => <option key={type} value={type}>{t(`tasks.recurrence.${type}`)}</option>)}
@@ -184,8 +221,11 @@ export function TaskFormDialog({ open, onOpenChange, task, submitting, onSubmit 
               )}
             </FormField>
           </FormFieldRow>
-          {recurrenceType === "monthly" && Number(startDate.slice(8, 10)) > 28 ? (
+          {recurrenceType === "monthly" && monthEndWouldApply ? (
             <p role="status" className="text-sm text-muted-foreground">{t("tasks.monthEndNotice")}</p>
+          ) : null}
+          {recurrenceType === "yearly" && yearLeapWouldApply ? (
+            <p role="status" className="text-sm text-muted-foreground">{t("tasks.yearLeapNotice")}</p>
           ) : null}
           <div className="grid gap-2" role="group" aria-label={t("tasks.timePresets")}>
             <p className="text-xs font-medium text-muted-foreground">{t("tasks.timePresets")}</p>
@@ -197,7 +237,7 @@ export function TaskFormDialog({ open, onOpenChange, task, submitting, onSubmit 
               ))}
             </div>
           </div>
-          {recurrenceType === "custom-weekly" ? (
+          {recurrenceType === "weekly" || recurrenceType === "custom-weekly" ? (
             <fieldset className="grid gap-2">
               <legend className="text-sm font-medium">{t("tasks.selectWeekdays")}</legend>
               <div className="grid grid-cols-4 gap-2 sm:grid-cols-7">
@@ -212,6 +252,63 @@ export function TaskFormDialog({ open, onOpenChange, task, submitting, onSubmit 
                   </label>
                 ))}
               </div>
+              {recurrenceType === "weekly" && selectedWeekdays.length === 0 ? (
+                <p className="text-sm text-muted-foreground">{t("tasks.startDateAnchorHint")}</p>
+              ) : null}
+            </fieldset>
+          ) : null}
+          {recurrenceType === "monthly" ? (
+            <fieldset className="grid gap-2">
+              <legend className="text-sm font-medium">{t("tasks.selectMonthDays")}</legend>
+              <div className="grid grid-cols-7 gap-2">
+                {monthDays.map((day) => (
+                  <label key={day} className="flex cursor-pointer items-center justify-center gap-1 rounded-md border border-border px-1 py-2 text-sm">
+                    <input
+                      type="checkbox"
+                      aria-label={t("tasks.monthDay", { day })}
+                      checked={selectedMonthDays.includes(day)}
+                      onChange={(event) => toggleMonthDay(day, event.target.checked)}
+                    />
+                    {day}
+                  </label>
+                ))}
+              </div>
+              {selectedMonthDays.length === 0 ? <p className="text-sm text-muted-foreground">{t("tasks.startDateAnchorHint")}</p> : null}
+            </fieldset>
+          ) : null}
+          {recurrenceType === "yearly" ? (
+            <fieldset className="grid gap-2">
+              <legend className="text-sm font-medium">{t("tasks.selectYearDates")}</legend>
+              <div className="flex flex-wrap items-end gap-2">
+                <label className="grid gap-1 text-sm">
+                  {t("tasks.yearMonth")}
+                  <select className="h-10 rounded-md border border-input bg-background px-3" value={yearMonth} onChange={(event) => {
+                    const month = Number(event.target.value);
+                    setYearMonth(month);
+                    setYearDay((day) => Math.min(day, new Date(Date.UTC(2000, month, 0)).getUTCDate()));
+                  }}>
+                    {months.map((month) => <option key={month} value={month}>{month}</option>)}
+                  </select>
+                </label>
+                <label className="grid gap-1 text-sm">
+                  {t("tasks.yearDay")}
+                  <select className="h-10 rounded-md border border-input bg-background px-3" value={yearDay} onChange={(event) => setYearDay(Number(event.target.value))}>
+                    {Array.from({ length: yearMonthDayCount }, (_, index) => index + 1).map((day) => <option key={day} value={day}>{day}</option>)}
+                  </select>
+                </label>
+                <Button type="button" variant="outline" disabled={selectedYearDates.includes(yearDate) || submitting} onClick={addYearDate}>
+                  {t("tasks.addYearDate")}
+                </Button>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {selectedYearDates.map((date) => (
+                  <Button key={date} type="button" variant="outline" size="sm" aria-label={t("tasks.removeYearDate", { date })}
+                    onClick={() => setSelectedYearDates((current) => current.filter((value) => value !== date))}>
+                    {date} ×
+                  </Button>
+                ))}
+              </div>
+              {selectedYearDates.length === 0 ? <p className="text-sm text-muted-foreground">{t("tasks.startDateAnchorHint")}</p> : null}
             </fieldset>
           ) : null}
           <div className="rounded-lg border border-border bg-muted/30 p-4">

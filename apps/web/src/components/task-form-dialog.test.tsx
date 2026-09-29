@@ -44,6 +44,51 @@ describe("TaskFormDialog", () => {
     expect(screen.getByRole("status")).toHaveTextContent(notice);
   });
 
+  it("saves separate weekdays under weekly repetition", async () => {
+    const onSubmit = vi.fn<(body: TaskCreateBody) => Promise<void>>().mockResolvedValue(undefined);
+    render(<TaskFormDialog open onOpenChange={vi.fn()} task={null} submitting={false} onSubmit={onSubmit} />);
+    fireEvent.change(screen.getByLabelText("标题"), { target: { value: "Weekly check-in" } });
+    fireEvent.change(screen.getByLabelText("重复"), { target: { value: "weekly" } });
+    fireEvent.click(screen.getByRole("checkbox", { name: "二" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "四" }));
+    fireEvent.click(screen.getByRole("button", { name: "保存" }));
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({
+      recurrenceType: "weekly", recurrenceConfig: { weekdays: [2, 4] },
+    })));
+  });
+
+  it("saves nonconsecutive monthly reminder days and restores them in the editor", async () => {
+    const onSubmit = vi.fn<(body: TaskCreateBody) => Promise<void>>().mockResolvedValue(undefined);
+    const monthlyTask = { ...task, recurrenceType: "monthly" as const, startDate: "2026-09-01",
+      recurrenceConfig: { weekdays: [], monthDays: [1, 5, 15] } };
+    render(<TaskFormDialog open onOpenChange={vi.fn()} task={monthlyTask} submitting={false} onSubmit={onSubmit} />);
+    for (const day of [1, 5, 15]) expect(screen.getByRole("checkbox", { name: `${day} 日` })).toBeChecked();
+    fireEvent.click(screen.getByRole("checkbox", { name: "5 日" }));
+    fireEvent.click(screen.getByRole("button", { name: "保存" }));
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({
+      recurrenceType: "monthly", recurrenceConfig: { weekdays: [], monthDays: [1, 15] },
+    })));
+  });
+
+  it("saves separate month-day dates for yearly repetition", async () => {
+    const onSubmit = vi.fn<(body: TaskCreateBody) => Promise<void>>().mockResolvedValue(undefined);
+    render(<TaskFormDialog open onOpenChange={vi.fn()} task={null} submitting={false} onSubmit={onSubmit} />);
+    fireEvent.change(screen.getByLabelText("标题"), { target: { value: "Yearly check-in" } });
+    fireEvent.change(screen.getByLabelText("重复"), { target: { value: "yearly" } });
+    fireEvent.change(screen.getByLabelText("月份"), { target: { value: "2" } });
+    fireEvent.change(screen.getByLabelText("日期"), { target: { value: "29" } });
+    fireEvent.click(screen.getByRole("button", { name: "添加日期" }));
+    expect(screen.getByRole("button", { name: "移除 02-29" })).toBeInTheDocument();
+    expect(mocks.notice).toHaveBeenCalledWith("所选 2 月 29 日在非闰年不存在时，会在 2 月 28 日提醒。");
+    fireEvent.change(screen.getByLabelText("月份"), { target: { value: "12" } });
+    fireEvent.change(screen.getByLabelText("日期"), { target: { value: "31" } });
+    fireEvent.click(screen.getByRole("button", { name: "添加日期" }));
+    fireEvent.click(screen.getByRole("button", { name: "保存" }));
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({
+      recurrenceType: "yearly", recurrenceConfig: { weekdays: [], yearDates: ["02-29", "12-31"] },
+    })));
+  });
+
   it("defaults to calendar visibility and saves the switch using the shared date/time pickers", async () => {
     const onSubmit = vi.fn().mockResolvedValue(undefined);
     render(<TaskFormDialog open onOpenChange={vi.fn()} task={null} submitting={false} onSubmit={onSubmit} />);

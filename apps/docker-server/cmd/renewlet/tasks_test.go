@@ -50,6 +50,101 @@ func TestTaskRecurrenceParity(t *testing.T) {
 	}
 }
 
+func TestTaskRecurrenceSelectedDays(t *testing.T) {
+	weekly := testTask(func(task *taskAPI) {
+		task.RecurrenceType = "weekly"
+		task.RecurrenceConfig.Weekdays = []int{1, 5}
+	})
+	if !isTaskOccurrenceOnDate(weekly, "2026-09-18") || !isTaskOccurrenceOnDate(weekly, "2026-09-21") || isTaskOccurrenceOnDate(weekly, "2026-09-16") {
+		t.Fatal("selected weekdays must create separate occurrences")
+	}
+	monthly := testTask(func(task *taskAPI) {
+		task.RecurrenceType = "monthly"
+		task.StartDate = "2026-09-01"
+		task.RecurrenceConfig.MonthDays = []int{1, 5, 15}
+	})
+	if got := nextTaskOccurrenceDate(monthly, "2026-10-01", false); got != "2026-10-05" {
+		t.Fatalf("next selected month day = %q", got)
+	}
+	if got := nextTaskOccurrenceDate(monthly, "2026-10-05", false); got != "2026-10-15" {
+		t.Fatalf("following selected month day = %q", got)
+	}
+	if isTaskOccurrenceOnDate(monthly, "2026-10-06") {
+		t.Fatal("unselected month day created an occurrence")
+	}
+	due, _ := taskReminderSchedule(monthly, time.Date(2026, 10, 5, 10, 0, 30, 0, time.UTC), 2)
+	if !due.Due || due.ScheduledLocalDate != "2026-10-05" {
+		t.Fatalf("selected month day reminder = %#v", due)
+	}
+	monthEnd := testTask(func(task *taskAPI) {
+		task.RecurrenceType = "monthly"
+		task.StartDate = "2026-01-01"
+		task.RecurrenceConfig.MonthDays = []int{29, 31}
+	})
+	if !isTaskOccurrenceOnDate(monthEnd, "2026-02-28") || nextTaskOccurrenceDate(monthEnd, "2026-02-28", false) != "2026-03-29" {
+		t.Fatal("selected month days must fall back to the last day once")
+	}
+	yearly := testTask(func(task *taskAPI) {
+		task.RecurrenceType = "yearly"
+		task.StartDate = "2024-01-01"
+		task.RecurrenceConfig.YearDates = []string{"02-29", "12-31"}
+	})
+	if isTaskOccurrenceOnDate(yearly, "2024-02-28") || !isTaskOccurrenceOnDate(yearly, "2024-02-29") ||
+		!isTaskOccurrenceOnDate(yearly, "2025-02-28") || !isTaskOccurrenceOnDate(yearly, "2025-12-31") {
+		t.Fatal("selected year dates or leap-day fallback mismatch")
+	}
+	legacyYearly := testTask(func(task *taskAPI) {
+		task.RecurrenceType = "yearly"
+		task.StartDate = "2024-02-29"
+	})
+	if !isTaskOccurrenceOnDate(legacyYearly, "2025-02-28") {
+		t.Fatal("yearly task without selected dates must use its start date")
+	}
+}
+
+func TestTaskRoutesStoreSelectedRecurringDates(t *testing.T) {
+	app := newSchemaTestApp(t)
+	if err := ensureSchema(app); err != nil {
+		t.Fatal(err)
+	}
+	registerRecordHooks(app)
+	user, token := createRouteTestUser(t, app, "recurrence-owner")
+	created := serveTestRequest(t, app, http.MethodPost, "/api/app/tasks", `{"title":"Check-in","enabled":true,"reminderTime":"09:00","recurrenceType":"monthly","recurrenceConfig":{"weekdays":[],"monthDays":[15,1,5]},"repeatReminderEnabled":false,"repeatReminderIntervalMinutes":30,"startDate":"2026-09-01","endDate":null}`, token)
+	if created.Code != http.StatusCreated {
+		t.Fatalf("create multi-day task: %d %s", created.Code, created.Body.String())
+	}
+	var envelope struct {
+		Data taskResponse `json:"data"`
+	}
+	if err := json.Unmarshal(created.Body.Bytes(), &envelope); err != nil {
+		t.Fatal(err)
+	}
+	days := envelope.Data.Task.RecurrenceConfig.MonthDays
+	if len(days) != 3 || days[0] != 1 || days[1] != 5 || days[2] != 15 {
+		t.Fatalf("stored month days = %v", days)
+	}
+	id := envelope.Data.Task.ID
+	updated := serveTestRequest(t, app, http.MethodPatch, "/api/app/tasks/"+id, `{"recurrenceType":"yearly","recurrenceConfig":{"weekdays":[],"yearDates":["12-31","02-29"]}}`, token)
+	if updated.Code != http.StatusOK {
+		t.Fatalf("update year dates: %d %s", updated.Code, updated.Body.String())
+	}
+	backup, err := readTaskBackup(app, user.Id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(backup.Tasks) != 1 || len(backup.Tasks[0].RecurrenceConfig.YearDates) != 2 || backup.Tasks[0].RecurrenceConfig.YearDates[0] != "02-29" {
+		t.Fatalf("backup year dates = %#v", backup.Tasks)
+	}
+	completed := serveTestRequest(t, app, http.MethodPut, "/api/app/tasks/"+id+"/completions/2027-02-28", "{}", token)
+	if completed.Code != http.StatusOK {
+		t.Fatalf("complete selected yearly date: %d %s", completed.Code, completed.Body.String())
+	}
+	invalid := serveTestRequest(t, app, http.MethodPatch, "/api/app/tasks/"+id, `{"recurrenceConfig":{"weekdays":[],"yearDates":["02-30"]}}`, token)
+	if invalid.Code != http.StatusBadRequest {
+		t.Fatalf("invalid year date status=%d", invalid.Code)
+	}
+}
+
 func TestTaskDailyCompletionDoesNotCarryToNextDate(t *testing.T) {
 	task := testTask(nil)
 	if !isTaskOccurrenceOnDate(task, "2026-09-16") || !isTaskOccurrenceOnDate(task, "2026-09-17") {

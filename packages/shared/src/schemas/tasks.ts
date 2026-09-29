@@ -3,14 +3,17 @@ import { apiSuccessResponseSchema } from "./api";
 import { okResponseSchema } from "./common";
 import { isValidDateOnly, isValidLocalTime, isValidTimeZone } from "../runtime";
 
-export const TASK_RECURRENCE_TYPES = ["none", "daily", "weekdays", "weekly", "monthly", "custom-weekly"] as const;
+export const TASK_RECURRENCE_TYPES = ["none", "daily", "weekdays", "weekly", "monthly", "yearly", "custom-weekly"] as const;
 export const TASK_REPEAT_REMINDER_MIN_MINUTES = 1;
 export const TASK_REPEAT_REMINDER_MAX_MINUTES = 1_440;
 
 const dateOnlySchema = z.string().refine(isValidDateOnly, "Invalid date");
 const localTimeSchema = z.string().refine(isValidLocalTime, "Invalid local time");
+const yearDateSchema = z.string().regex(/^\d{2}-\d{2}$/).refine((value) => isValidDateOnly(`2000-${value}`), "Invalid month/day");
 const recurrenceConfigSchema = z.object({
   weekdays: z.array(z.number().int().min(1).max(7)).max(7).refine((values) => new Set(values).size === values.length),
+  monthDays: z.array(z.number().int().min(1).max(31)).max(31).refine((values) => new Set(values).size === values.length).optional(),
+  yearDates: z.array(yearDateSchema).max(366).refine((values) => new Set(values).size === values.length).optional(),
 }).strict();
 
 export const taskSubtaskSchema = z.object({
