@@ -53,6 +53,7 @@ export const MAX_REMINDER_DAYS = 3650;
 
 const DATE_ONLY_RE = /^\d{4}-\d{2}-\d{2}$/;
 const LOCAL_TIME_RE = /^([01]\d|2[0-3]):([0-5]\d)$/;
+const validTimeZones = new Set<string>();
 
 export function isValidDateOnly(value: string): boolean {
   // date-only 是跨 Go/PocketBase、D1 和前端的契约；禁止带时区的 ISO datetime 混入。
@@ -67,9 +68,11 @@ export function isValidLocalTime(value: string): boolean {
 }
 
 export function isValidTimeZone(value: string): boolean {
+  if (validTimeZones.has(value)) return true;
   try {
     // Intl 是浏览器、Node 和 Workers 都可用的 IANA timezone 共同裁判，避免维护本地时区表。
     new Intl.DateTimeFormat("en-US", { timeZone: value }).format(new Date());
+    validTimeZones.add(value);
     return true;
   } catch {
     return false;

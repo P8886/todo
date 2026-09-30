@@ -1,20 +1,32 @@
+import { isValidTimeZone } from "@renewlet/shared/runtime";
+
+const dateFormatters = new Map<string, Intl.DateTimeFormat>();
+const timeFormatters = new Map<string, Intl.DateTimeFormat>();
+
 export function safeTimeZone(timezone: string): string {
-  try {
-    new Intl.DateTimeFormat("en-US", { timeZone: timezone }).format(new Date(0));
-    return timezone;
-  } catch {
-    // settings 的 timezone 契约是 IANA 名称；历史坏值只能在读取边界回退 UTC，不能让 Cron/ICS 永久跳过。
-    return "UTC";
-  }
+  // settings 的 timezone 契约是 IANA 名称；历史坏值只能在读取边界回退 UTC，不能让 Cron/ICS 永久跳过。
+  return isValidTimeZone(timezone) ? timezone : "UTC";
 }
 
 export function dateOnlyInZone(date: Date, timezone: string): string {
-  const parts = new Intl.DateTimeFormat("en-CA", { timeZone: safeTimeZone(timezone), year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(date);
+  const timeZone = safeTimeZone(timezone);
+  let formatter = dateFormatters.get(timeZone);
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" });
+    dateFormatters.set(timeZone, formatter);
+  }
+  const parts = formatter.formatToParts(date);
   return `${part(parts, "year")}-${part(parts, "month")}-${part(parts, "day")}`;
 }
 
 export function localTimeInZone(date: Date, timezone: string): string {
-  const parts = new Intl.DateTimeFormat("en-US", { timeZone: safeTimeZone(timezone), hour: "2-digit", minute: "2-digit", hour12: false, hourCycle: "h23" }).formatToParts(date);
+  const timeZone = safeTimeZone(timezone);
+  let formatter = timeFormatters.get(timeZone);
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat("en-US", { timeZone, hour: "2-digit", minute: "2-digit", hour12: false, hourCycle: "h23" });
+    timeFormatters.set(timeZone, formatter);
+  }
+  const parts = formatter.formatToParts(date);
   return `${part(parts, "hour")}:${part(parts, "minute")}`;
 }
 

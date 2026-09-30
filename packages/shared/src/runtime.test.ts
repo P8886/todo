@@ -4,6 +4,7 @@ import {
   DISABLED_REMINDER_DAYS,
   INHERIT_REMINDER_DAYS,
   effectiveReminderDays,
+  isValidTimeZone,
   isValidReminderDays,
 } from "./runtime";
 
@@ -22,5 +23,16 @@ describe("reminder day runtime contract", () => {
     expect(effectiveReminderDays(DISABLED_REMINDER_DAYS, 3)).toBeUndefined();
     expect(effectiveReminderDays(INHERIT_REMINDER_DAYS, 5)).toBe(5);
     expect(effectiveReminderDays(0, 5)).toBe(0);
+  });
+});
+
+describe("timezone validation", () => {
+  it("keeps repeated valid and invalid timezone checks consistent", () => {
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      expect(isValidTimeZone("Asia/Shanghai")).toBe(true);
+      expect(isValidTimeZone("UTC")).toBe(true);
+      expect(isValidTimeZone("Invalid/Timezone")).toBe(false);
+      expect(isValidTimeZone("")).toBe(false);
+    }
   });
 });
