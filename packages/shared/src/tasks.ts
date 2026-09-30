@@ -2,6 +2,7 @@ import { Temporal } from "@js-temporal/polyfill";
 import type { ApiTask } from "./schemas/tasks";
 
 const taskDateFormatters = new Map<string, Intl.DateTimeFormat>();
+const taskScheduleInstants = new Map<string, string>();
 
 export interface TaskScheduleOccurrence {
   occurrenceDate: string;
@@ -34,7 +35,7 @@ export function taskLocalDate(now: Date, timezone: string): string {
     taskDateFormatters.set(timezone, formatter);
   }
   const parts = Object.fromEntries(formatter.formatToParts(now).map((part) => [part.type, part.value]));
-  return `${parts.year}-${parts.month}-${parts.day}`;
+  return `${parts["year"]}-${parts["month"]}-${parts["day"]}`;
 }
 
 export function isTaskOccurrenceOnDate(task: TaskScheduleInput, date: string): boolean {
@@ -92,21 +93,28 @@ export function nextTaskOccurrenceDate(
 }
 
 export function taskScheduleOccurrence(task: TaskScheduleInput, occurrenceDate: string): TaskScheduleOccurrence {
-  const date = Temporal.PlainDate.from(occurrenceDate);
-  const time = Temporal.PlainTime.from(task.reminderTime);
-  const instant = Temporal.ZonedDateTime.from({
-    timeZone: task.timezone,
-    year: date.year,
-    month: date.month,
-    day: date.day,
-    hour: time.hour,
-    minute: time.minute,
-  }).toInstant();
+  const cacheKey = JSON.stringify([task.timezone, occurrenceDate, task.reminderTime]);
+  let scheduledInstantUtc = taskScheduleInstants.get(cacheKey);
+  if (scheduledInstantUtc === undefined) {
+    const date = Temporal.PlainDate.from(occurrenceDate);
+    const time = Temporal.PlainTime.from(task.reminderTime);
+    const instant = Temporal.ZonedDateTime.from({
+      timeZone: task.timezone,
+      year: date.year,
+      month: date.month,
+      day: date.day,
+      hour: time.hour,
+      minute: time.minute,
+    }).toInstant();
+    scheduledInstantUtc = instant.toString({ smallestUnit: "second" });
+    if (taskScheduleInstants.size >= 256) taskScheduleInstants.clear();
+    taskScheduleInstants.set(cacheKey, scheduledInstantUtc);
+  }
   return {
     occurrenceDate,
     scheduledLocalTime: task.reminderTime,
     timeZone: task.timezone,
-    scheduledInstantUtc: instant.toString({ smallestUnit: "second" }),
+    scheduledInstantUtc,
   };
 }
 

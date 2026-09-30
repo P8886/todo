@@ -5,6 +5,7 @@ import {
   isTaskOccurrenceOnDate,
   nextTaskOccurrenceDate,
   taskLocalDate,
+  taskScheduleOccurrence,
 } from "./tasks";
 
 function task(patch: Partial<ApiTask> = {}): ApiTask {
@@ -101,6 +102,15 @@ describe("task reminder schedule", () => {
   it("returns the first and repeated reminder slots", () => {
     expect(getTaskReminderDecision(task(), new Date("2026-09-16T10:00:30Z"))?.repeatIndex).toBe(0);
     expect(getTaskReminderDecision(task(), new Date("2026-09-16T10:30:30Z"))?.repeatIndex).toBe(1);
+  });
+
+  it("recomputes the UTC schedule when date, timezone or reminder time changes", () => {
+    const value = task();
+    expect(taskScheduleOccurrence(value, "2026-09-16").scheduledInstantUtc).toBe("2026-09-16T10:00:00Z");
+    expect(taskScheduleOccurrence(value, "2026-09-17").scheduledInstantUtc).toBe("2026-09-17T10:00:00Z");
+    expect(taskScheduleOccurrence(task({ timezone: "UTC" }), "2026-09-16").scheduledInstantUtc).toBe("2026-09-16T18:00:00Z");
+    expect(taskScheduleOccurrence(task({ reminderTime: "19:00" }), "2026-09-16").scheduledInstantUtc).toBe("2026-09-16T11:00:00Z");
+    expect(taskScheduleOccurrence(value, "2026-09-16").scheduledInstantUtc).toBe("2026-09-16T10:00:00Z");
   });
 
   it("keeps hourly reminders anchored to the original 08:30 schedule", () => {
