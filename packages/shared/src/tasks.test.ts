@@ -103,6 +103,28 @@ describe("task reminder schedule", () => {
     expect(getTaskReminderDecision(task(), new Date("2026-09-16T10:30:30Z"))?.repeatIndex).toBe(1);
   });
 
+  it("keeps hourly reminders anchored to the original 08:30 schedule", () => {
+    const hourly = task({ reminderTime: "08:30", repeatReminderIntervalMinutes: 60 });
+    expect(getTaskReminderDecision(hourly, new Date("2026-09-30T02:30:15Z"))).toMatchObject({
+      repeatIndex: 2, scheduledInstantUtc: "2026-09-30T02:30:00Z",
+    });
+    expect(getTaskReminderDecision(hourly, new Date("2026-09-30T03:30:15Z"))).toMatchObject({
+      repeatIndex: 3, scheduledInstantUtc: "2026-09-30T03:30:00Z",
+    });
+    expect(getTaskReminderDecision(hourly, new Date("2026-09-30T02:33:00Z"))).toBeNull();
+  });
+
+  it("keeps hourly intervals across skipped and repeated daylight-saving hours", () => {
+    const spring = task({ timezone: "America/New_York", startDate: "2026-03-01", reminderTime: "01:30", repeatReminderIntervalMinutes: 60 });
+    const autumn = task({ timezone: "America/New_York", startDate: "2026-10-01", reminderTime: "01:30", repeatReminderIntervalMinutes: 60 });
+    expect(getTaskReminderDecision(spring, new Date("2026-03-08T07:30:15Z"))).toMatchObject({
+      occurrenceDate: "2026-03-08", repeatIndex: 1, scheduledInstantUtc: "2026-03-08T07:30:00Z",
+    });
+    expect(getTaskReminderDecision(autumn, new Date("2026-11-01T06:30:15Z"))).toMatchObject({
+      occurrenceDate: "2026-11-01", repeatIndex: 1, scheduledInstantUtc: "2026-11-01T06:30:00Z",
+    });
+  });
+
   it("does not carry a 23:30 occurrence across local midnight", () => {
     const late = task({ reminderTime: "23:30" });
     expect(getTaskReminderDecision(late, new Date("2026-09-16T15:30:30Z"))?.repeatIndex).toBe(0);

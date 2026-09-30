@@ -1,6 +1,8 @@
 import { Temporal } from "@js-temporal/polyfill";
 import type { ApiTask } from "./schemas/tasks";
 
+const taskDateFormatters = new Map<string, Intl.DateTimeFormat>();
+
 export interface TaskScheduleOccurrence {
   occurrenceDate: string;
   scheduledLocalTime: string;
@@ -26,18 +28,22 @@ type TaskScheduleInput = Pick<
 >;
 
 export function taskLocalDate(now: Date, timezone: string): string {
-  return Temporal.Instant.from(now.toISOString()).toZonedDateTimeISO(timezone).toPlainDate().toString();
+  let formatter = taskDateFormatters.get(timezone);
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat("en-CA", { timeZone: timezone, year: "numeric", month: "2-digit", day: "2-digit" });
+    taskDateFormatters.set(timezone, formatter);
+  }
+  const parts = Object.fromEntries(formatter.formatToParts(now).map((part) => [part.type, part.value]));
+  return `${parts.year}-${parts.month}-${parts.day}`;
 }
 
 export function isTaskOccurrenceOnDate(task: TaskScheduleInput, date: string): boolean {
   if (date < task.startDate || task.endDate && date > task.endDate) return false;
+  if (task.recurrenceType === "none") return date === task.startDate;
+  if (task.recurrenceType === "daily") return true;
   const current = Temporal.PlainDate.from(date);
   const start = Temporal.PlainDate.from(task.startDate);
   switch (task.recurrenceType) {
-    case "none":
-      return current.equals(start);
-    case "daily":
-      return true;
     case "weekdays":
       return current.dayOfWeek <= 5;
     case "weekly":
@@ -112,23 +118,23 @@ export function getTaskReminderDecision(
   const occurrenceDate = taskLocalDate(now, task.timezone);
   if (!isTaskOccurrenceOnDate(task, occurrenceDate)) return null;
   const first = taskScheduleOccurrence(task, occurrenceDate);
-  const firstInstant = Temporal.Instant.from(first.scheduledInstantUtc);
-  const nowInstant = Temporal.Instant.from(now.toISOString());
-  const elapsedMinutes = Math.floor(firstInstant.until(nowInstant, { largestUnit: "minutes" }).total("minutes"));
+  const firstInstant = Date.parse(first.scheduledInstantUtc);
+  const nowInstant = now.getTime();
+  const elapsedMinutes = Math.floor((nowInstant - firstInstant) / 60_000);
   if (elapsedMinutes < 0) return null;
   const repeatIndex = task.repeatReminderEnabled
     ? Math.floor(elapsedMinutes / task.repeatReminderIntervalMinutes)
     : 0;
   if (!task.repeatReminderEnabled && elapsedMinutes > Math.max(0, windowMinutes)) return null;
-  const candidate = firstInstant.add({ minutes: repeatIndex * task.repeatReminderIntervalMinutes });
+  const candidate = firstInstant + repeatIndex * task.repeatReminderIntervalMinutes * 60_000;
   // 重复提醒只属于 occurrence 的本地自然日；跨过午夜后不能继续催办前一天任务。
-  const candidateDate = candidate.toZonedDateTimeISO(task.timezone).toPlainDate().toString();
+  const candidateDate = taskLocalDate(new Date(candidate), task.timezone);
   if (candidateDate !== occurrenceDate) return null;
-  const deltaMinutes = Math.floor(candidate.until(nowInstant, { largestUnit: "minutes" }).total("minutes"));
+  const deltaMinutes = Math.floor((nowInstant - candidate) / 60_000);
   if (deltaMinutes < 0 || deltaMinutes > Math.max(0, windowMinutes)) return null;
   return {
     ...first,
-    scheduledInstantUtc: candidate.toString({ smallestUnit: "second" }),
+    scheduledInstantUtc: new Date(candidate).toISOString().replace(".000Z", "Z"),
     due: true,
     repeatIndex,
   };
