@@ -4,21 +4,22 @@ import { toast } from "@/components/ui/sonner";
 import { useSetTaskSubtaskCompleted, useTaskSubtaskCompletions } from "@/hooks/use-tasks";
 import { useI18n } from "@/i18n/I18nProvider";
 
-export function TaskSubtaskChecklist({ task, occurrenceDate, disabled, defaultOpen = false }: {
+export function TaskSubtaskChecklist({ task, occurrenceDate, disabled, showOccurrenceDate = false }: {
   task: ApiTask;
   occurrenceDate: string;
   disabled: boolean;
-  defaultOpen?: boolean;
+  showOccurrenceDate?: boolean;
 }) {
-  const { t } = useI18n();
+  const { t, formatDateOnly } = useI18n();
   const query = useTaskSubtaskCompletions();
   const setCompleted = useSetTaskSubtaskCompleted();
   const completedIds = new Set(query.data?.filter((item) => item.taskId === task.id && item.occurrenceDate === occurrenceDate).map((item) => item.subtaskId));
   const completedCount = task.subtasks.filter((item) => completedIds.has(item.id)).length;
   return (
-    <details className="mt-3 rounded-md border border-border p-3" open={defaultOpen || undefined}>
+    <details className="mt-3 rounded-md border border-border p-3">
       <summary className="cursor-pointer text-sm font-medium">
         {t("tasks.subtaskProgress", { completed: completedCount, total: task.subtasks.length })}
+        {showOccurrenceDate ? <span className="ml-2 font-normal text-muted-foreground">{formatDateOnly(occurrenceDate)}</span> : null}
       </summary>
       <div className="mt-3 grid gap-3">
         {task.subtasks.map((item) => (

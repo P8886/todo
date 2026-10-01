@@ -35,7 +35,7 @@ interface TaskFormDialogProps {
   onSubmit: (body: TaskCreateBody) => Promise<void>;
 }
 
-const recurrenceTypes: TaskRecurrenceType[] = ["none", "daily", "weekdays", "weekly", "monthly", "yearly", "custom-weekly"];
+const recurrenceTypes: TaskRecurrenceType[] = ["none", "daily", "weekdays", "weekly", "monthly", "yearly"];
 const weekdays = [1, 2, 3, 4, 5, 6, 7] as const;
 const monthDays = Array.from({ length: 31 }, (_, index) => index + 1);
 const months = Array.from({ length: 12 }, (_, index) => index + 1);
@@ -93,7 +93,7 @@ export function TaskFormDialog({ open, onOpenChange, task, submitting, onSubmit 
     setStartDate(task?.startDate ?? today);
     setEndDate(task?.endDate ?? "");
     setReminderTime(task?.reminderTime ?? "09:00");
-    setRecurrenceType(task?.recurrenceType ?? "none");
+    setRecurrenceType(task?.recurrenceType === "custom-weekly" ? "weekly" : task?.recurrenceType ?? "none");
     setSelectedWeekdays(task?.recurrenceConfig.weekdays ?? []);
     setSelectedMonthDays(task?.recurrenceConfig.monthDays ?? []);
     setSelectedYearDates(task?.recurrenceConfig.yearDates ?? []);
@@ -106,7 +106,7 @@ export function TaskFormDialog({ open, onOpenChange, task, submitting, onSubmit 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const recurrenceConfig: TaskCreateBody["recurrenceConfig"] = { weekdays: [] };
-    if (recurrenceType === "weekly" || recurrenceType === "custom-weekly") recurrenceConfig.weekdays = selectedWeekdays;
+    if (recurrenceType === "weekly") recurrenceConfig.weekdays = selectedWeekdays;
     if (recurrenceType === "monthly") recurrenceConfig.monthDays = selectedMonthDays;
     if (recurrenceType === "yearly") recurrenceConfig.yearDates = selectedYearDates;
     await onSubmit({
@@ -237,18 +237,21 @@ export function TaskFormDialog({ open, onOpenChange, task, submitting, onSubmit 
               ))}
             </div>
           </div>
-          {recurrenceType === "weekly" || recurrenceType === "custom-weekly" ? (
-            <fieldset className="grid gap-2">
-              <legend className="text-sm font-medium">{t("tasks.selectWeekdays")}</legend>
+          {recurrenceType === "weekly" ? (
+            <fieldset className="grid gap-3 rounded-xl border border-border bg-muted/20 p-3 sm:p-4">
+              <legend className="px-1 text-sm font-semibold">{t("tasks.selectWeekdays")}</legend>
               <div className="grid grid-cols-4 gap-2 sm:grid-cols-7">
                 {weekdays.map((day) => (
-                  <label key={day} className="flex cursor-pointer items-center justify-center gap-2 rounded-md border border-border px-2 py-2 text-sm">
+                  <label key={day} className="cursor-pointer">
                     <input
+                      className="peer sr-only"
                       type="checkbox"
                       checked={selectedWeekdays.includes(day)}
                       onChange={(event) => toggleWeekday(day, event.target.checked)}
                     />
-                    {t(`tasks.weekday.${day}`)}
+                    <span className="flex min-h-10 items-center justify-center rounded-lg border border-border bg-background px-2 text-sm font-medium text-muted-foreground transition-colors hover:border-primary/50 peer-checked:border-primary peer-checked:bg-primary/10 peer-checked:text-primary peer-focus-visible:ring-2 peer-focus-visible:ring-ring peer-focus-visible:ring-offset-2">
+                      {t(`tasks.weekday.${day}`)}
+                    </span>
                   </label>
                 ))}
               </div>
@@ -258,18 +261,21 @@ export function TaskFormDialog({ open, onOpenChange, task, submitting, onSubmit 
             </fieldset>
           ) : null}
           {recurrenceType === "monthly" ? (
-            <fieldset className="grid gap-2">
-              <legend className="text-sm font-medium">{t("tasks.selectMonthDays")}</legend>
-              <div className="grid grid-cols-7 gap-2">
+            <fieldset className="grid gap-3 rounded-xl border border-border bg-muted/20 p-3 sm:p-4">
+              <legend className="px-1 text-sm font-semibold">{t("tasks.selectMonthDays")}</legend>
+              <div className="grid grid-cols-7 gap-1.5 sm:gap-2">
                 {monthDays.map((day) => (
-                  <label key={day} className="flex cursor-pointer items-center justify-center gap-1 rounded-md border border-border px-1 py-2 text-sm">
+                  <label key={day} className="cursor-pointer">
                     <input
+                      className="peer sr-only"
                       type="checkbox"
                       aria-label={t("tasks.monthDay", { day })}
                       checked={selectedMonthDays.includes(day)}
                       onChange={(event) => toggleMonthDay(day, event.target.checked)}
                     />
-                    {day}
+                    <span className="flex aspect-square min-h-9 items-center justify-center rounded-lg border border-border bg-background text-sm font-medium text-muted-foreground transition-colors hover:border-primary/50 peer-checked:border-primary peer-checked:bg-primary/10 peer-checked:text-primary peer-focus-visible:ring-2 peer-focus-visible:ring-ring peer-focus-visible:ring-offset-2">
+                      {day}
+                    </span>
                   </label>
                 ))}
               </div>
@@ -277,12 +283,12 @@ export function TaskFormDialog({ open, onOpenChange, task, submitting, onSubmit 
             </fieldset>
           ) : null}
           {recurrenceType === "yearly" ? (
-            <fieldset className="grid gap-2">
-              <legend className="text-sm font-medium">{t("tasks.selectYearDates")}</legend>
-              <div className="flex flex-wrap items-end gap-2">
-                <label className="grid gap-1 text-sm">
+            <fieldset className="grid gap-3 rounded-xl border border-border bg-muted/20 p-3 sm:p-4">
+              <legend className="px-1 text-sm font-semibold">{t("tasks.selectYearDates")}</legend>
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-end">
+                <label className="grid min-w-0 gap-1.5 text-sm font-medium">
                   {t("tasks.yearMonth")}
-                  <select className="h-10 rounded-md border border-input bg-background px-3" value={yearMonth} onChange={(event) => {
+                  <select className="h-10 w-full rounded-lg border border-input bg-background px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" value={yearMonth} onChange={(event) => {
                     const month = Number(event.target.value);
                     setYearMonth(month);
                     setYearDay((day) => Math.min(day, new Date(Date.UTC(2000, month, 0)).getUTCDate()));
@@ -290,19 +296,19 @@ export function TaskFormDialog({ open, onOpenChange, task, submitting, onSubmit 
                     {months.map((month) => <option key={month} value={month}>{month}</option>)}
                   </select>
                 </label>
-                <label className="grid gap-1 text-sm">
+                <label className="grid min-w-0 gap-1.5 text-sm font-medium">
                   {t("tasks.yearDay")}
-                  <select className="h-10 rounded-md border border-input bg-background px-3" value={yearDay} onChange={(event) => setYearDay(Number(event.target.value))}>
+                  <select className="h-10 w-full rounded-lg border border-input bg-background px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" value={yearDay} onChange={(event) => setYearDay(Number(event.target.value))}>
                     {Array.from({ length: yearMonthDayCount }, (_, index) => index + 1).map((day) => <option key={day} value={day}>{day}</option>)}
                   </select>
                 </label>
-                <Button type="button" variant="outline" disabled={selectedYearDates.includes(yearDate) || submitting} onClick={addYearDate}>
+                <Button className="col-span-2 h-10 sm:col-span-1" type="button" variant="outline" disabled={selectedYearDates.includes(yearDate) || submitting} onClick={addYearDate}>
                   {t("tasks.addYearDate")}
                 </Button>
               </div>
-              <div className="flex flex-wrap gap-2">
+              <div className="flex min-h-9 flex-wrap gap-2">
                 {selectedYearDates.map((date) => (
-                  <Button key={date} type="button" variant="outline" size="sm" aria-label={t("tasks.removeYearDate", { date })}
+                  <Button key={date} className="rounded-full border-primary/30 bg-primary/10 text-primary hover:bg-primary/20" type="button" variant="outline" size="sm" aria-label={t("tasks.removeYearDate", { date })}
                     onClick={() => setSelectedYearDates((current) => current.filter((value) => value !== date))}>
                     {date} ×
                   </Button>
@@ -369,7 +375,7 @@ export function TaskFormDialog({ open, onOpenChange, task, submitting, onSubmit 
                 {t("tasks.markComplete")}
               </label>
               {task.subtasks.length > 0 ? (
-                <TaskSubtaskChecklist task={task} occurrenceDate={completionDate} disabled={!canComplete || setCompleted.isPending} defaultOpen />
+                <TaskSubtaskChecklist task={task} occurrenceDate={completionDate} disabled={!canComplete || setCompleted.isPending} />
               ) : null}
               {!canComplete ? <p className="text-sm text-muted-foreground">{t("tasks.selectOccurrenceDate")}</p> : null}
             </div>
@@ -379,7 +385,7 @@ export function TaskFormDialog({ open, onOpenChange, task, submitting, onSubmit 
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={submitting}>
               {t("common.cancel")}
             </Button>
-            <Button type="submit" disabled={submitting || !title.trim() || subtasks.some((item) => !item.title.trim()) || recurrenceType === "custom-weekly" && selectedWeekdays.length === 0}>
+            <Button type="submit" disabled={submitting || !title.trim() || subtasks.some((item) => !item.title.trim())}>
               {submitting ? t("common.saving") : t("common.save")}
             </Button>
           </DialogFooter>

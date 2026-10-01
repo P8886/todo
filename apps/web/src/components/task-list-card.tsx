@@ -14,6 +14,7 @@ interface TaskListCardProps {
   task: ApiTask | ApiTaskOccurrence;
   occurrence?: ApiTaskOccurrence;
   todayOccurrence?: ApiTaskOccurrence;
+  completedOccurrenceDate?: string;
   busy?: boolean;
   onCompletedChange?: (completed: boolean) => void;
   onEdit?: () => void;
@@ -39,10 +40,11 @@ function isTaskOverdue(task: ApiTask, occurrence: ApiTaskOccurrence, now: number
     && now > Date.parse(taskScheduleOccurrence(task, occurrence.occurrenceDate).scheduledInstantUtc);
 }
 
-export function TaskListCard({ task, occurrence, todayOccurrence, busy, onCompletedChange, onEdit, onDelete }: TaskListCardProps) {
+export function TaskListCard({ task, occurrence, todayOccurrence, completedOccurrenceDate, busy, onCompletedChange, onEdit, onDelete }: TaskListCardProps) {
   const { t, formatDateOnly } = useI18n();
   const [now, setNow] = useState(() => Date.now());
   const statusOccurrence = occurrence ?? todayOccurrence;
+  const subtaskOccurrenceDate = statusOccurrence?.occurrenceDate ?? completedOccurrenceDate;
   const isTodayOccurrence = occurrence ? occurrence.occurrenceDate === taskLocalDate(new Date(), task.timezone) : false;
   const recurrenceKey = `tasks.recurrence.${task.recurrenceType}` as MessageKey;
   useEffect(() => {
@@ -86,7 +88,7 @@ export function TaskListCard({ task, occurrence, todayOccurrence, busy, onComple
             {!occurrence && task.nextOccurrenceDate ? <span>{t("tasks.nextOccurrence", { date: formatDateOnly(task.nextOccurrenceDate) })}</span> : null}
           </div>
           {task.notes ? <p className="mt-2 line-clamp-2 text-sm text-muted-foreground">{task.notes}</p> : null}
-          {task.subtasks.length > 0 && !statusOccurrence ? (
+          {task.subtasks.length > 0 && !subtaskOccurrenceDate ? (
             <details className="mt-3 rounded-md border border-border p-3">
               <summary className="cursor-pointer text-sm font-medium">{t("tasks.subtasks")}</summary>
               <ul className="mt-3 grid gap-2 text-sm">
@@ -94,11 +96,12 @@ export function TaskListCard({ task, occurrence, todayOccurrence, busy, onComple
               </ul>
             </details>
           ) : null}
-          {task.subtasks.length > 0 && statusOccurrence ? (
+          {task.subtasks.length > 0 && subtaskOccurrenceDate ? (
             <TaskSubtaskChecklist
               task={task}
-              occurrenceDate={statusOccurrence.occurrenceDate}
-              disabled={busy === true || statusOccurrence.occurrenceDate > taskLocalDate(new Date(), task.timezone)}
+              occurrenceDate={subtaskOccurrenceDate}
+              disabled={busy === true || (statusOccurrence !== undefined && statusOccurrence.occurrenceDate > taskLocalDate(new Date(), task.timezone))}
+              showOccurrenceDate={statusOccurrence === undefined}
             />
           ) : null}
         </div>

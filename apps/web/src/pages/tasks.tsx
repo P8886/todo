@@ -6,6 +6,7 @@ import type { ApiTask, ApiTaskCompletion, ApiTaskOccurrence, TaskCreateBody } fr
 import { Header } from "@/components/header";
 const TaskFormDialog = lazy(() => import("@/components/task-form-dialog").then((module) => ({ default: module.TaskFormDialog })));
 import { TaskListCard } from "@/components/task-list-card";
+import { TaskSubtaskChecklist } from "@/components/task-subtask-checklist";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { toast } from "@/components/ui/sonner";
@@ -145,13 +146,21 @@ export default function TasksPage() {
     ? taskOccurrencesForPeriod(tasksQuery.data ?? [], completionsQuery.data ?? [], periodView, today)
     : [], [periodView, tasksQuery.data, completionsQuery.data, today]);
   const periodIncomplete = useMemo(() => periodTasks.filter((task) => !task.completed), [periodTasks]);
-  const taskNotesById = useMemo(() => new Map((tasksQuery.data ?? []).map((task) => [task.id, task.notes])), [tasksQuery.data]);
+  const tasksById = useMemo(() => new Map((tasksQuery.data ?? []).map((task) => [task.id, task])), [tasksQuery.data]);
+  const latestCompletionDateByTaskId = useMemo(() => {
+    const dates = new Map<string, string>();
+    for (const completion of completionsQuery.data ?? []) {
+      const latestDate = dates.get(completion.taskId);
+      if (latestDate === undefined || completion.occurrenceDate > latestDate) dates.set(completion.taskId, completion.occurrenceDate);
+    }
+    return dates;
+  }, [completionsQuery.data]);
   const visibleTaskDefinitions = (tasksQuery.data ?? []).filter((task) => matchesTaskSearch(task.title, task.notes, normalizedSearchQuery));
   const todoOccurrences = (timeRange === "today" ? incomplete : periodIncomplete)
     .filter((task) => matchesTaskSearch(task.title, task.notes, normalizedSearchQuery));
   const visibleCompletions = (completionsQuery.data ?? []).filter((completion) =>
     taskCompletionIsInTimeRange(completion, timeRange, today)
-      && matchesTaskSearch(completion.title, taskNotesById.get(completion.taskId), normalizedSearchQuery));
+      && matchesTaskSearch(completion.title, tasksById.get(completion.taskId)?.notes, normalizedSearchQuery));
   const groupedTodoOccurrences = groupTaskOccurrences(todoOccurrences);
   const groupedCompletions = groupTaskCompletions(visibleCompletions);
   const todoEmptyText = normalizedSearchQuery
@@ -239,15 +248,21 @@ export default function TasksPage() {
     );
   };
 
-  const renderCompletion = (completion: ApiTaskCompletion) => (
-    <article key={completion.id} className="rounded-xl border border-border bg-card p-4 shadow-card">
-      <h3 className="font-medium text-foreground">{completion.title}</h3>
-      <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">
-        <span>{formatDateOnly(completion.occurrenceDate)}</span>
-        <span>{t("tasks.completedAt", { time: new Date(completion.completedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) })}</span>
-      </div>
-    </article>
-  );
+  const renderCompletion = (completion: ApiTaskCompletion) => {
+    const task = tasksById.get(completion.taskId);
+    return (
+      <article key={completion.id} className="rounded-xl border border-border bg-card p-4 shadow-card">
+        <h3 className="font-medium text-foreground">{completion.title}</h3>
+        <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">
+          <span>{formatDateOnly(completion.occurrenceDate)}</span>
+          <span>{t("tasks.completedAt", { time: new Date(completion.completedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) })}</span>
+        </div>
+        {task && task.subtasks.length > 0 ? (
+          <TaskSubtaskChecklist task={task} occurrenceDate={completion.occurrenceDate} disabled />
+        ) : null}
+      </article>
+    );
+  };
 
   const error = settingsQuery.error ?? tasksQuery.error ?? todayQuery.error ?? completionsQuery.error;
   return (
@@ -312,7 +327,8 @@ export default function TasksPage() {
                 {tasksQuery.isPending ? <TaskLoading /> : null}
                 {visibleTaskDefinitions.map((task) => {
                   const todayOccurrence = todayOccurrencesByTaskId.get(task.id);
-                  return <TaskListCard key={task.id} task={task} {...(todayOccurrence ? { todayOccurrence } : {})} onEdit={() => openEdit(task)} onDelete={() => void removeTask(task)} />;
+                  const completedOccurrenceDate = latestCompletionDateByTaskId.get(task.id);
+                  return <TaskListCard key={task.id} task={task} {...(todayOccurrence ? { todayOccurrence } : {})} {...(completedOccurrenceDate ? { completedOccurrenceDate } : {})} onEdit={() => openEdit(task)} onDelete={() => void removeTask(task)} />;
                 })}
                 {!tasksQuery.isPending && visibleTaskDefinitions.length === 0 ? <EmptyState text={todoEmptyText} /> : null}
               </div>

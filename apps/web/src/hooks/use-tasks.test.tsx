@@ -1,11 +1,11 @@
 import type { ReactNode } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, cleanup, renderHook } from "@testing-library/react";
+import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
-import { useTodayTasks } from "./use-tasks";
+import { useSetTaskSubtaskCompleted, useTodayTasks } from "./use-tasks";
 
-const mocks = vi.hoisted(() => ({ today: vi.fn() }));
-vi.mock("@/services/task-service", () => ({ taskService: { today: mocks.today } }));
+const mocks = vi.hoisted(() => ({ today: vi.fn(), setSubtaskCompleted: vi.fn() }));
+vi.mock("@/services/task-service", () => ({ taskService: { today: mocks.today, setSubtaskCompleted: mocks.setSubtaskCompleted } }));
 afterEach(() => { cleanup(); vi.useRealTimers(); });
 
 it.each(["2026-09-26T15:59:59.900Z", "2026-09-26T18:14:59.900Z"])(
@@ -23,3 +23,59 @@ it.each(["2026-09-26T15:59:59.900Z", "2026-09-26T18:14:59.900Z"])(
     client.clear();
   },
 );
+
+const subtaskKey = ["tasks", "subtask-completions"];
+const completion = {
+  id: "done-a", taskId: "parent", subtaskId: "a", occurrenceDate: "2026-09-30",
+  completedAt: "2026-09-30T00:00:00Z", createdAt: "2026-09-30T00:00:00Z",
+};
+
+it.each([true, false])("updates subtask completion immediately and restores it on failure (completed=%s)", async (completed) => {
+  const client = new QueryClient({ defaultOptions: { mutations: { retry: false } } });
+  const otherDate = { ...completion, id: "other-date", occurrenceDate: "2026-09-29" };
+  const initial = completed ? [otherDate] : [otherDate, completion];
+  client.setQueryData(subtaskKey, initial);
+  const invalidate = vi.spyOn(client, "invalidateQueries");
+  let rejectSave!: (error: Error) => void;
+  mocks.setSubtaskCompleted.mockReturnValueOnce(new Promise<void>((_resolve, reject) => { rejectSave = reject; }));
+  const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>;
+  const { result } = renderHook(() => useSetTaskSubtaskCompleted(), { wrapper });
+  let pending!: Promise<unknown>;
+  await act(async () => {
+    pending = result.current.mutateAsync({ id: "parent", subtaskId: "a", occurrenceDate: "2026-09-30", completed }).catch((error: unknown) => error);
+  });
+  const optimistic = client.getQueryData<typeof initial>(subtaskKey)!;
+  expect(optimistic.some((item) => item.occurrenceDate === "2026-09-30")).toBe(completed);
+  expect(optimistic).toContainEqual(otherDate);
+  expect(invalidate).not.toHaveBeenCalled();
+  await act(async () => { rejectSave(new Error("Save failed")); await pending; });
+  expect(client.getQueryData(subtaskKey)).toEqual(initial);
+  expect(invalidate).toHaveBeenCalledExactlyOnceWith({ queryKey: ["tasks"] });
+  client.clear();
+});
+
+it("preserves another pending subtask when one save fails and refetches after the last save", async () => {
+  const client = new QueryClient({ defaultOptions: { mutations: { retry: false } } });
+  client.setQueryData(subtaskKey, []);
+  const invalidate = vi.spyOn(client, "invalidateQueries");
+  let rejectFirst!: (error: Error) => void;
+  let resolveSecond!: () => void;
+  mocks.setSubtaskCompleted
+    .mockReturnValueOnce(new Promise<void>((_resolve, reject) => { rejectFirst = reject; }))
+    .mockReturnValueOnce(new Promise<void>((resolve) => { resolveSecond = resolve; }));
+  const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>;
+  const { result } = renderHook(() => useSetTaskSubtaskCompleted(), { wrapper });
+  let first!: Promise<unknown>;
+  let second!: Promise<void>;
+  await act(async () => {
+    first = result.current.mutateAsync({ id: "parent", subtaskId: "a", occurrenceDate: "2026-09-30", completed: true }).catch((error: unknown) => error);
+    second = result.current.mutateAsync({ id: "other-parent", subtaskId: "b", occurrenceDate: "2026-09-30", completed: true });
+  });
+  await waitFor(() => expect(client.getQueryData<unknown[]>(subtaskKey)).toHaveLength(2));
+  await act(async () => { rejectFirst(new Error("Save failed")); await first; });
+  expect(client.getQueryData(subtaskKey)).toEqual([expect.objectContaining({ taskId: "other-parent", subtaskId: "b" })]);
+  expect(invalidate).not.toHaveBeenCalled();
+  await act(async () => { resolveSecond(); await second; });
+  expect(invalidate).toHaveBeenCalledExactlyOnceWith({ queryKey: ["tasks"] });
+  client.clear();
+});
