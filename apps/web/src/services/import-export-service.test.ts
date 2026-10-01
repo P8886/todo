@@ -10,7 +10,7 @@ it("sends the complete task snapshot only in the final subscription chunk", asyn
     summary: { total: 0, creates: 0, replaces: 0, skips: 0, warnings: 0, errors: 0 }, items: [],
     includesSettings: false, includesCustomConfig: false, includesExchangeRateSnapshots: false, exchangeRateSnapshotsCount: 0,
   });
-  const taskBackup = { tasks: [], completions: [] };
+  const taskBackup = { tasks: [], subtaskCompletions: [], completions: [] };
   const payload: ImportPayload = {
     source: "renewlet", taskBackup,
     subscriptions: Array.from({ length: 201 }, (_, index) => importSubscriptionSchema.parse({

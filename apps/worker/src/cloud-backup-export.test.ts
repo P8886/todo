@@ -32,7 +32,7 @@ vi.mock("./exchange-rate-snapshots", () => ({
 
 describe("Cloudflare cloud backup export ZIP", () => {
   beforeEach(() => {
-    taskMocks.readTaskBackup.mockReset().mockResolvedValue({ tasks: [], completions: [] });
+    taskMocks.readTaskBackup.mockReset().mockResolvedValue({ tasks: [], subtaskCompletions: [], completions: [] });
     dbMocks.getAsset.mockReset().mockResolvedValue(null);
     dbMocks.getCustomConfig.mockReset().mockResolvedValue({ categories: [], statuses: [], paymentMethods: [], currencies: [] });
     dbMocks.getSettings.mockReset().mockResolvedValue(createDefaultAppSettings());
