@@ -425,8 +425,9 @@ function EmptyState({ text }: { text: string }) {
 }
 
 function TaskLoading() {
+  const { t } = useI18n();
   return (
-    <div className="grid gap-3" aria-label="loading">
+    <div className="grid gap-3" aria-label={t("common.loading")}>
       {[0, 1, 2].map((item) => <div key={item} className="h-24 animate-pulse rounded-xl border border-border bg-muted/40" />)}
     </div>
   );
