@@ -56,7 +56,7 @@ export async function setTaskSubtaskCompleted(request: Request, env: Env, taskId
   if (!row || !toTaskDefinition(row).subtasks.some((item) => item.id === subtaskId)) {
     throw new HttpError(404, serverText(requestLocale(request), "common.notFound"), "TASK_SUBTASK_NOT_FOUND");
   }
-  validateCompletableOccurrence(request, row, date);
+  await validateCompletableOccurrence(request, row, date, env);
   const timestamp = nowIso();
   const write = completed
     ? env.DB.prepare(`INSERT OR IGNORE INTO task_subtask_completions

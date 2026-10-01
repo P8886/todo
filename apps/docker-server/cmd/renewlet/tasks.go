@@ -9,6 +9,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/zhiyingzzhou/renewlet/apps/docker-server/internal/workdaycalendar"
+
 	"github.com/pocketbase/dbx"
 	"github.com/pocketbase/pocketbase/core"
 )
@@ -60,6 +62,7 @@ type taskCompletionResponse struct {
 }
 
 type taskAPI struct {
+	WorkdayCalendar               map[string]bool      `json:"workdayCalendar,omitempty"`
 	Subtasks                      []taskSubtask        `json:"subtasks"`
 	ShowInCalendar                bool                 `json:"showInCalendar"`
 	ID                            string               `json:"id"`
@@ -372,9 +375,9 @@ func findTaskCompletion(app core.App, userID, taskID, occurrenceDate string) (*c
 
 func taskAPIFromRecord(record *core.Record, now time.Time) taskAPI {
 	result := taskAPI{
-		Subtasks: taskSubtasksFromRecord(record),
+		Subtasks:       taskSubtasksFromRecord(record),
 		ShowInCalendar: record.GetBool("showInCalendar"),
-		ID: record.Id, Title: record.GetString("title"), Notes: nullableString(strings.TrimSpace(record.GetString("notes"))),
+		ID:             record.Id, Title: record.GetString("title"), Notes: nullableString(strings.TrimSpace(record.GetString("notes"))),
 		Enabled: record.GetBool("enabled"), Timezone: record.GetString("timezone"), ReminderTime: record.GetString("reminderTime"),
 		RecurrenceType: record.GetString("recurrenceType"), RecurrenceConfig: taskRecurrenceConfigFromRecord(record),
 		RepeatReminderEnabled: record.GetBool("repeatReminderEnabled"), RepeatReminderIntervalMinutes: record.GetInt("repeatReminderIntervalMinutes"),
@@ -382,6 +385,19 @@ func taskAPIFromRecord(record *core.Record, now time.Time) taskAPI {
 		CreatedAt: recordTimeString(record, "created"), UpdatedAt: recordTimeString(record, "updated"),
 	}
 	today := todayDateOnly(now, result.Timezone)
+	if result.RecurrenceType == "weekdays" {
+		from := today
+		if result.StartDate > from {
+			from = result.StartDate
+		}
+		date, _ := time.Parse("2006-01-02", from)
+		result.WorkdayCalendar = workdaycalendar.Default.ForYear(date.Year())
+		if date.Month() == time.December {
+			for key, workday := range workdaycalendar.Default.ForYear(date.Year() + 1) {
+				result.WorkdayCalendar[key] = workday
+			}
+		}
+	}
 	if next := nextTaskOccurrenceDate(result, today, true); next != "" {
 		result.NextOccurrenceDate = &next
 	}
@@ -491,6 +507,12 @@ func isTaskOccurrenceOnDate(task taskAPI, date string) bool {
 	case "daily":
 		return true
 	case "weekdays":
+		if workday, exists := task.WorkdayCalendar[date]; exists {
+			return workday
+		}
+		if workday, exists := workdaycalendar.Default.ForYear(current.Year())[date]; exists {
+			return workday
+		}
 		return weekday <= 5
 	case "weekly", "custom-weekly":
 		if len(task.RecurrenceConfig.Weekdays) == 0 {

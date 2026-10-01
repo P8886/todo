@@ -77,6 +77,7 @@ export const apiTaskSchema = z.object({
   startDate: dateOnlySchema,
   endDate: dateOnlySchema.nullable(),
   nextOccurrenceDate: dateOnlySchema.nullable().optional(),
+  workdayCalendar: z.record(dateOnlySchema, z.boolean()).optional(),
   createdAt: z.string(),
   updatedAt: z.string(),
 }).strict();

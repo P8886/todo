@@ -30,6 +30,17 @@ function task(patch: Partial<ApiTask> = {}): ApiTask {
 }
 
 describe("task recurrence", () => {
+  it("skips National Day reminders and schedules makeup weekends", () => {
+    const work = task({ recurrenceType: "weekdays" });
+    expect(isTaskOccurrenceOnDate(work, "2026-10-01")).toBe(false);
+    expect(nextTaskOccurrenceDate(work, "2026-10-01")).toBe("2026-10-08");
+    expect(isTaskOccurrenceOnDate(work, "2026-10-10")).toBe(true);
+    expect(getTaskReminderDecision(work, new Date("2026-10-01T10:00:30Z"))).toBeNull();
+    expect(getTaskReminderDecision(work, new Date("2026-10-01T10:30:30Z"))).toBeNull();
+    expect(getTaskReminderDecision(work, new Date("2026-10-10T10:00:30Z"))?.due).toBe(true);
+    expect(isTaskOccurrenceOnDate(task(), "2026-10-01")).toBe(true);
+    expect(isTaskOccurrenceOnDate(task({ recurrenceType: "weekly", recurrenceConfig: { weekdays: [4] } }), "2026-10-01")).toBe(true);
+  });
   it("calculates one-time, daily and weekly occurrences", () => {
     expect(isTaskOccurrenceOnDate(task({ recurrenceType: "none" }), "2026-09-16")).toBe(true);
     expect(isTaskOccurrenceOnDate(task({ recurrenceType: "none" }), "2026-09-17")).toBe(false);

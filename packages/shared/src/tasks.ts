@@ -1,5 +1,6 @@
 import { Temporal } from "@js-temporal/polyfill";
 import type { ApiTask } from "./schemas/tasks";
+import { isChinaWorkday } from "./workday-calendar";
 
 const taskDateFormatters = new Map<string, Intl.DateTimeFormat>();
 const taskScheduleInstants = new Map<string, string>();
@@ -26,6 +27,7 @@ type TaskScheduleInput = Pick<
   | "repeatReminderEnabled"
   | "repeatReminderIntervalMinutes"
   | "timezone"
+  | "workdayCalendar"
 >;
 
 export function taskLocalDate(now: Date, timezone: string): string {
@@ -46,7 +48,7 @@ export function isTaskOccurrenceOnDate(task: TaskScheduleInput, date: string): b
   const start = Temporal.PlainDate.from(task.startDate);
   switch (task.recurrenceType) {
     case "weekdays":
-      return current.dayOfWeek <= 5;
+      return isChinaWorkday(date, task.workdayCalendar);
     case "weekly":
       return task.recurrenceConfig.weekdays.length > 0
         ? task.recurrenceConfig.weekdays.includes(current.dayOfWeek)

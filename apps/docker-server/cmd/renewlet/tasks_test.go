@@ -14,7 +14,7 @@ import (
 func testTask(overrides func(*taskAPI)) taskAPI {
 	task := taskAPI{
 		Subtasks: []taskSubtask{},
-		ID: "task-1", Title: "Submit report", Enabled: true, Timezone: "Asia/Shanghai",
+		ID:       "task-1", Title: "Submit report", Enabled: true, Timezone: "Asia/Shanghai",
 		ReminderTime: "18:00", RecurrenceType: "daily", RecurrenceConfig: taskRecurrenceConfig{Weekdays: []int{}},
 		RepeatReminderEnabled: true, RepeatReminderIntervalMinutes: 30,
 		StartDate: "2026-09-16",
@@ -26,6 +26,26 @@ func testTask(overrides func(*taskAPI)) taskAPI {
 }
 
 func TestTaskRecurrenceParity(t *testing.T) {
+	work := testTask(func(task *taskAPI) { task.RecurrenceType = "weekdays" })
+	if isTaskOccurrenceOnDate(work, "2026-10-01") || isTaskOccurrenceOnDate(work, "2026-10-07") {
+		t.Fatal("National Day must be skipped")
+	}
+	if !isTaskOccurrenceOnDate(work, "2026-10-10") {
+		t.Fatal("makeup Saturday must be scheduled")
+	}
+	if got := nextTaskOccurrenceDate(work, "2026-10-01", true); got != "2026-10-08" {
+		t.Fatalf("next workday = %s", got)
+	}
+	for _, instant := range []string{"2026-10-01T10:00:30Z", "2026-10-01T10:30:30Z"} {
+		now, _ := time.Parse(time.RFC3339, instant)
+		if decision, _ := taskReminderSchedule(work, now, 2); decision.Due {
+			t.Fatal("holiday reminder must be skipped")
+		}
+	}
+	makeup, _ := time.Parse(time.RFC3339, "2026-10-10T10:00:30Z")
+	if decision, _ := taskReminderSchedule(work, makeup, 2); !decision.Due {
+		t.Fatal("makeup workday reminder missing")
+	}
 	oneTime := testTask(func(task *taskAPI) { task.RecurrenceType = "none" })
 	if !isTaskOccurrenceOnDate(oneTime, "2026-09-16") || isTaskOccurrenceOnDate(oneTime, "2026-09-17") {
 		t.Fatal("one-time task occurrence mismatch")

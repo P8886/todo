@@ -2,7 +2,7 @@
   "name": "@renewlet/shared",
   "private": true,
   "license": "MIT",
-  "version": "0.3.26",
+  "version": "0.3.27",
   "type": "module",
   "exports": {
     "./schemas/api": "./src/schemas/api.ts",
@@ -50,6 +50,7 @@
     "./subscription-billing": "./src/subscription-billing.ts",
     "./subscription-renewal": "./src/subscription-renewal.ts",
     "./tasks": "./src/tasks.ts",
+    "./workday-calendar": "./src/workday-calendar.ts",
     "./settings-normalization": "./src/settings-normalization.ts",
     "./settings-defaults": "./src/settings-defaults.ts",
     "./runtime": "./src/runtime.ts"

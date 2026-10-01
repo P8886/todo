@@ -24,6 +24,7 @@ import (
 	"github.com/pocketbase/pocketbase/tools/hook"
 	pbrouter "github.com/pocketbase/pocketbase/tools/router"
 	appstatic "github.com/zhiyingzzhou/renewlet/apps/docker-server/internal/static"
+	"github.com/zhiyingzzhou/renewlet/apps/docker-server/internal/workdaycalendar"
 )
 
 func init() {
@@ -97,6 +98,9 @@ func main() {
 		}
 		if err := defaultSystemUpdateService.InitializeState(e.App.DataDir()); err != nil {
 			return err
+		}
+		if err := workdaycalendar.Default.Initialize(e.App.DataDir()); err != nil {
+			log.Printf("workday calendar cache: %v", err)
 		}
 		return ensureDemoMode(e.App)
 	})

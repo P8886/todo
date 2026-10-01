@@ -8,7 +8,7 @@ import { applyImport } from "./import-export";
 import { taskBackupSchema } from "@renewlet/shared/schemas/tasks";
 import { readTaskBackup, taskImportStatements, importedTaskId } from "./task-backup";
 import { setTaskSubtaskCompleted } from "./task-subtasks";
-import { getTask, toApiTask, readTaskCompletions, completeTaskOccurrence, uncompleteTaskOccurrence, updateTask } from "./tasks";
+import { getTask, toApiTask, readTodayTasks, readTaskCompletions, completeTaskOccurrence, uncompleteTaskOccurrence, updateTask } from "./tasks";
 import { runScheduledTaskNotifications } from "./task-notifications";
 import * as taskSchedule from "@renewlet/shared/tasks";
 
@@ -18,6 +18,27 @@ vi.mock("./notification-channel-send", () => ({ sendChannels: channelMocks.sendC
 vi.mock("./auth", () => ({ requireAuth: async () => ({ user: { id: "user-a" } }) }));
 
 const databases: DatabaseSync[] = [];
+it("hides workday tasks and suppresses all reminders on National Day, but sends on makeup Saturday", async () => {
+  const database = migratedDatabase();
+  insertUser(database, "user-a");
+  insertTask(database, "task-a", "user-a");
+  database.prepare("UPDATE tasks SET recurrence_type = 'weekdays'").run();
+  const settings = createDefaultAppSettings();
+  settings.enabledChannels = ["email"];
+  database.prepare("INSERT INTO settings (user_id, settings_json, created_at, updated_at) VALUES (?, ?, ?, ?)")
+    .run("user-a", JSON.stringify(settings), "2026-09-16T00:00:00Z", "2026-09-16T00:00:00Z");
+  const env = envForDatabase(database);
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date("2026-10-01T10:00:30Z"));
+  const response = await readTodayTasks(new Request("https://example.test/api/app/tasks/today"), env);
+  expect(await response.json()).toMatchObject({ data: { tasks: [] } });
+  await runScheduledTaskNotifications(env, new Date("2026-10-01T10:00:30Z"));
+  await runScheduledTaskNotifications(env, new Date("2026-10-01T10:30:30Z"));
+  expect(channelMocks.sendChannels).not.toHaveBeenCalled();
+  channelMocks.sendChannels.mockResolvedValue({ attempted: ["email"], succeeded: ["email"], failed: [] });
+  await runScheduledTaskNotifications(env, new Date("2026-10-10T10:00:30Z"));
+  expect(channelMocks.sendChannels).toHaveBeenCalledTimes(1);
+});
 afterEach(() => {
   vi.useRealTimers();
   channelMocks.sendChannels.mockReset();

@@ -61,7 +61,7 @@ Create the first administrator. The deploy script creates `docker-compose.yml`, 
 For production, pin a stable image tag:
 
 ```bash
-sed -i.bak 's#RENEWLET_IMAGE=.*#RENEWLET_IMAGE="zhiyingzzhou/renewlet:0.3.26"#' .env
+sed -i.bak 's#RENEWLET_IMAGE=.*#RENEWLET_IMAGE="zhiyingzzhou/renewlet:0.3.27"#' .env
 docker compose pull
 docker compose up -d
 ```
@@ -69,7 +69,7 @@ docker compose up -d
 If Docker Hub is unavailable, use GHCR:
 
 ```env
-RENEWLET_IMAGE="ghcr.io/zhiyingzzhou/renewlet:0.3.26"
+RENEWLET_IMAGE="ghcr.io/zhiyingzzhou/renewlet:0.3.27"
 ```
 
 ## Cloudflare Workers
@@ -91,7 +91,7 @@ tar -czf renewlet-backup-$(date +%F).tgz .env docker-compose.yml data
 Update the Docker image:
 
 ```bash
-sed -i.bak 's#RENEWLET_IMAGE=.*#RENEWLET_IMAGE="zhiyingzzhou/renewlet:0.3.26"#' .env
+sed -i.bak 's#RENEWLET_IMAGE=.*#RENEWLET_IMAGE="zhiyingzzhou/renewlet:0.3.27"#' .env
 docker compose pull
 docker compose up -d
 docker compose logs -f
@@ -196,6 +196,12 @@ Only add code you trust; it can access data on Renewlet pages. Restart the Docke
     </td>
   </tr>
 </table>
+
+## Holiday Data
+
+Workday tasks use [bastengao/chinese-holidays-data](https://github.com/bastengao/chinese-holidays-data) for mainland China's holiday and makeup-workday calendar: holidays are skipped, while makeup workdays remain scheduled. The bundled 2025 and 2026 calendars have been checked against the State Council notices.
+
+Other years are fetched and cached as needed. See [workday calendar details](docs/task-workday-calendar.md) for caching, unavailable-year fallback, and the Cloudflare database migration.
 
 ## Contributing
 

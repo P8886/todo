@@ -4,6 +4,7 @@ import { accountContentLocale, serverFormat, serverText } from "./server-i18n";
 import { getSettings, TASK_COLUMNS } from "./db";
 import type { Env, TaskRow } from "./types";
 import { getTask, toTaskDefinition } from "./tasks";
+import { loadWorkdayCalendar } from "./workday-calendar";
 import { sendChannels } from "./notification-channel-send";
 import {
   NOTIFICATION_CRON_WINDOW_MINUTES,
@@ -51,6 +52,7 @@ export async function runScheduledTaskNotifications(env: Env, now = new Date()):
 
 async function processTaskReminder(env: Env, candidate: TaskRow, now: Date): Promise<void> {
   const task = toTaskDefinition(candidate);
+  if (task.recurrenceType === "weekdays") task.workdayCalendar = await loadWorkdayCalendar(env, Number(taskLocalDate(now, task.timezone).slice(0, 4)));
   const decision = getTaskReminderDecision(task, now, NOTIFICATION_CRON_WINDOW_MINUTES);
   if (!decision?.due) return;
   const schedule: ScheduleOccurrence = {
@@ -188,6 +190,7 @@ async function taskSkipReason(
 ): Promise<string> {
   if (!row) return "task_deleted";
   const task = toTaskDefinition(row);
+  if (task.recurrenceType === "weekdays") task.workdayCalendar = await loadWorkdayCalendar(env, Number(occurrenceDate.slice(0, 4)));
   if (!task.enabled) return "task_disabled";
   if (taskLocalDate(now, task.timezone) !== occurrenceDate || !isTaskOccurrenceOnDate(task, occurrenceDate)) {
     return "task_occurrence_expired";

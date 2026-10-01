@@ -20,19 +20,23 @@ import { boolToInt, getSettings, intToBool, newId, nowIso, TASK_COLUMNS } from "
 import { HttpError, ok, readJson, requestLocale, successJson } from "./http";
 import { serverText } from "./server-i18n";
 import type { Env, TaskCompletionRow, TaskRow } from "./types";
+import { loadWorkdayCalendar } from "./workday-calendar";
+import type { WorkdayCalendar } from "@renewlet/shared/workday-calendar";
 
 export async function readTasks(request: Request, env: Env): Promise<Response> {
   const auth = await requireAuth(request, env);
   const rows = await env.DB.prepare(`SELECT ${TASK_COLUMNS} FROM tasks WHERE user_id = ? ORDER BY created_at DESC, id DESC`)
     .bind(auth.user.id).all<TaskRow>();
-  return successJson(tasksPayloadSchema.parse({ tasks: rows.results.map((row) => toApiTask(row)) }));
+  const tasks = [];
+  for (const row of rows.results) tasks.push(await toApiTaskWithCalendar(env, row));
+  return successJson(tasksPayloadSchema.parse({ tasks }));
 }
 
 export async function readTask(request: Request, env: Env, id: string): Promise<Response> {
   const auth = await requireAuth(request, env);
   const row = await getTask(env, auth.user.id, id);
   if (!row) throw taskNotFound(request);
-  return successJson(taskPayloadSchema.parse({ task: toApiTask(row) }));
+  return successJson(taskPayloadSchema.parse({ task: await toApiTaskWithCalendar(env, row) }));
 }
 
 export async function createTask(request: Request, env: Env): Promise<Response> {
@@ -47,7 +51,7 @@ export async function createTask(request: Request, env: Env): Promise<Response> 
       repeat_reminder_enabled, repeat_reminder_interval_minutes, start_date, end_date, created_at, updated_at, subtasks_json
     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `).bind(...taskRowValues(row)).run();
-  return successJson(taskPayloadSchema.parse({ task: toApiTask(row) }), { status: 201 });
+  return successJson(taskPayloadSchema.parse({ task: await toApiTaskWithCalendar(env, row) }), { status: 201 });
 }
 
 export async function updateTask(request: Request, env: Env, id: string): Promise<Response> {
@@ -89,7 +93,7 @@ export async function updateTask(request: Request, env: Env, id: string): Promis
     );
   }
   await env.DB.batch(statements);
-  return successJson(taskPayloadSchema.parse({ task: toApiTask(row) }));
+  return successJson(taskPayloadSchema.parse({ task: await toApiTaskWithCalendar(env, row) }));
 }
 
 export async function deleteTask(request: Request, env: Env, id: string): Promise<Response> {
@@ -104,8 +108,9 @@ export async function readTodayTasks(request: Request, env: Env): Promise<Respon
   const rows = await env.DB.prepare(`SELECT ${TASK_COLUMNS} FROM tasks WHERE user_id = ? AND enabled = 1 ORDER BY reminder_time, created_at, id`)
     .bind(auth.user.id).all<TaskRow>();
   const now = new Date();
-  const occurrences = rows.results
-    .map((row) => ({ row, task: toApiTask(row, now), date: taskLocalDate(now, row.timezone) }))
+  const tasks = [];
+  for (const row of rows.results) tasks.push({ row, task: await toApiTaskWithCalendar(env, row, now), date: taskLocalDate(now, row.timezone) });
+  const occurrences = tasks
     .filter(({ task, date }) => isTaskOccurrenceOnDate(task, date));
   const completions = await completionMapForDates(env, auth.user.id, [...new Set(occurrences.map(({ date }) => date))]);
   return successJson(taskOccurrencesPayloadSchema.parse({
@@ -141,7 +146,7 @@ export async function completeTaskOccurrence(request: Request, env: Env, id: str
   const auth = await requireAuth(request, env);
   const row = await getTask(env, auth.user.id, id);
   if (!row) throw taskNotFound(request);
-  validateCompletableOccurrence(request, row, occurrenceDate);
+  await validateCompletableOccurrence(request, row, occurrenceDate, env);
   const timestamp = nowIso();
   await env.DB.batch([env.DB.prepare(`
     INSERT OR IGNORE INTO task_completions (id, task_id, user_id, occurrence_date, completed_at, created_at)
@@ -161,7 +166,7 @@ export async function uncompleteTaskOccurrence(request: Request, env: Env, id: s
   const auth = await requireAuth(request, env);
   const row = await getTask(env, auth.user.id, id);
   if (!row) throw taskNotFound(request);
-  validateCompletableOccurrence(request, row, occurrenceDate);
+  await validateCompletableOccurrence(request, row, occurrenceDate, env);
   await env.DB.batch([
     env.DB.prepare("DELETE FROM task_completions WHERE task_id = ? AND user_id = ? AND occurrence_date = ?")
       .bind(row.id, auth.user.id, occurrenceDate),
@@ -199,10 +204,19 @@ export function toTaskDefinition(row: TaskRow) {
   });
 }
 
-export function toApiTask(row: TaskRow, now = new Date()): ApiTask {
-  const base = toTaskDefinition(row);
+export function toApiTask(row: TaskRow, now = new Date(), calendar?: WorkdayCalendar): ApiTask {
+  const base = { ...toTaskDefinition(row), ...(calendar ? { workdayCalendar: calendar } : {}) };
   const today = taskLocalDate(now, base.timezone);
   return apiTaskSchema.parse({ ...base, nextOccurrenceDate: nextTaskOccurrenceDate(base, today) });
+}
+
+async function toApiTaskWithCalendar(env: Env, row: TaskRow, now = new Date()): Promise<ApiTask> {
+  if (row.recurrence_type !== "weekdays") return toApiTask(row, now);
+  const today = taskLocalDate(now, row.timezone);
+  const from = row.start_date > today ? row.start_date : today;
+  let calendar = await loadWorkdayCalendar(env, Number(from.slice(0, 4)));
+  if (from.slice(5, 7) === "12") calendar = { ...calendar, ...await loadWorkdayCalendar(env, Number(from.slice(0, 4)) + 1) };
+  return toApiTask(row, now, calendar);
 }
 
 function taskRow(id: string, userId: string, timezone: string, body: TaskCreateBody, createdAt: string, updatedAt: string): TaskRow {
@@ -266,9 +280,11 @@ function taskBody(row: TaskRow): TaskCreateBody {
   });
 }
 
-export function validateCompletableOccurrence(request: Request, row: TaskRow, occurrenceDate: string): void {
-  const task = toApiTask(row);
-  if (!isValidDateOnly(occurrenceDate) || !isTaskOccurrenceOnDate(task, occurrenceDate)) {
+export async function validateCompletableOccurrence(request: Request, row: TaskRow, occurrenceDate: string, env: Env): Promise<void> {
+  if (!isValidDateOnly(occurrenceDate)) throw new HttpError(400, serverText(requestLocale(request), "common.invalidRequestParameters"), "INVALID_TASK_OCCURRENCE");
+  const task = { ...toTaskDefinition(row), ...(row.recurrence_type === "weekdays"
+    ? { workdayCalendar: await loadWorkdayCalendar(env, Number(occurrenceDate.slice(0, 4))) } : {}) };
+  if (!isTaskOccurrenceOnDate(task, occurrenceDate)) {
     throw new HttpError(400, serverText(requestLocale(request), "common.invalidRequestParameters"), "INVALID_TASK_OCCURRENCE");
   }
 }
