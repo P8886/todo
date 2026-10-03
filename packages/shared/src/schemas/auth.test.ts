@@ -234,3 +234,14 @@ function authenticationResponse() {
     type: "public-key",
   };
 }
+
+describe("name password login requests", () => {
+  it("accepts a trimmed user name", () => {
+    expect(loginBodySchema.parse({ name: " 测试管理员 ", password: "password123" })).toEqual({ name: "测试管理员", password: "password123" });
+  });
+  it("keeps email login and rejects ambiguous or unknown fields", () => {
+    expect(loginBodySchema.safeParse({ email: "name-login@example.invalid", password: "password123" }).success).toBe(true);
+    expect(loginBodySchema.safeParse({ email: "name-login@example.invalid", name: "Admin", password: "password123" }).success).toBe(false);
+    expect(loginBodySchema.safeParse({ username: "Admin", password: "password123" }).success).toBe(false);
+  });
+});

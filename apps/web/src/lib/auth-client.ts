@@ -24,9 +24,11 @@ import {
 import { passkeyService } from "@/services/passkey-service";
 import { isCloudflareRuntime } from "@/services/runtime";
 import {
+  loginBodySchema,
   loginResponseSchema,
   mfaVerifyBodySchema,
   sessionResponseSchema,
+  type LoginBody,
   type LoginResponse,
   type MfaVerifyBody,
   type SessionResponse,
@@ -187,15 +189,11 @@ export const authClient = {
   useSession: useProductSession,
 
   signIn: {
-    async email({ email, password, turnstileToken }: { email: string; password: string; turnstileToken?: string }) {
+    async password(body: LoginBody) {
       try {
         const data = await fetchLogin("/api/app/auth/login", {
           method: "POST",
-          body: JSON.stringify({
-            email,
-            password,
-            ...(turnstileToken ? { turnstileToken } : {}),
-          }),
+          body: JSON.stringify(loginBodySchema.parse(body)),
         });
         if (data.type === "mfa_required") {
           // mfa_required 只返回给登录页状态机；认证适配层不能把 ticket 写成 session 或持久化。

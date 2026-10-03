@@ -43,7 +43,7 @@
   "auth.cannotDisableOrDemoteCurrentAdmin": "You cannot disable or demote the current administrator",
   "auth.cannotDisableOrDemoteCurrentSignedIn": "You cannot disable or demote the current signed-in account",
   "auth.currentPasswordIncorrect": "Current password is incorrect",
-  "auth.invalidEmailOrPassword": "Invalid email or password",
+  "auth.invalidEmailOrPassword": "Invalid email, name or password",
   "auth.loginRequired": "Please sign in first",
   "auth.passwordUpdateFailed": "Failed to update password",
   "auth.selfPasswordResetForbidden": "Use the change password flow to update the current account password",

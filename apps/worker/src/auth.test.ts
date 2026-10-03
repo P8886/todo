@@ -26,6 +26,7 @@ const mocks = vi.hoisted(() => ({
   enabledAdminCount: vi.fn(),
   ensureSettings: vi.fn(),
   findUserByEmail: vi.fn(),
+  findUserByName: vi.fn(),
   findUserById: vi.fn(),
   hashPassword: vi.fn(),
   nowIso: vi.fn(),
@@ -53,6 +54,7 @@ vi.mock("./db", async (importOriginal) => {
     enabledAdminCount: mocks.enabledAdminCount,
     ensureSettings: mocks.ensureSettings,
     findUserByEmail: mocks.findUserByEmail,
+    findUserByName: mocks.findUserByName,
     findUserById: mocks.findUserById,
     nowIso: mocks.nowIso,
   };
@@ -89,6 +91,7 @@ vi.mock("./mfa", async (importOriginal) => {
 });
 
 beforeEach(() => {
+  mocks.findUserByName.mockReset().mockResolvedValue(null);
   mocks.createMfaAuthTicket.mockReset().mockResolvedValue({
     ticketId: "mfa-ticket",
     expiresAt: "2026-06-03T00:05:00.000Z",
@@ -251,6 +254,26 @@ describe("Cloudflare auth settings initialization", () => {
     expect(mocks.verifyPassword).toHaveBeenCalledWith("password123", "old-hash");
     expect(mocks.ensureSettings).toHaveBeenCalledWith(expect.anything(), "usr_login");
     expect(run).toHaveBeenCalledTimes(1);
+  });
+
+  it("uses the exact name field for password login", async () => {
+    mocks.findUserByName.mockResolvedValue(userRow({ id: "usr_name", name: "测试管理员" }));
+    const response = await login(jsonRequest("/api/app/auth/login", "POST", {
+      name: "测试管理员", password: "password123",
+    }), envFixture(vi.fn().mockResolvedValue({})));
+    expect(response.status).toBe(200);
+    expect(mocks.findUserByName).toHaveBeenCalledWith(expect.anything(), "测试管理员");
+    expect(mocks.findUserByEmail).not.toHaveBeenCalled();
+    expect(mocks.verifyPassword).toHaveBeenCalledWith("password123", "old-hash");
+  });
+
+  it("keeps Turnstile in front of name lookup", async () => {
+    const response = await login(jsonRequest("/api/app/auth/login", "POST", {
+      name: "测试管理员", password: "password123",
+    }), envFixture(vi.fn(), authSecurityRow())).catch((error: unknown) => toResponse(error));
+    expect(response.status).toBe(400);
+    expect(mocks.findUserByName).not.toHaveBeenCalled();
+    expect(mocks.verifyPassword).not.toHaveBeenCalled();
   });
 
   it("requires Turnstile before looking up password login users when enabled", async () => {

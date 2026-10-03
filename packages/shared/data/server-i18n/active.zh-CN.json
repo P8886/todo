@@ -43,7 +43,7 @@
   "auth.cannotDisableOrDemoteCurrentAdmin": "不能禁用或降级当前登录的管理员",
   "auth.cannotDisableOrDemoteCurrentSignedIn": "不能禁用或降级当前登录账号",
   "auth.currentPasswordIncorrect": "当前密码不正确",
-  "auth.invalidEmailOrPassword": "邮箱或密码不正确",
+  "auth.invalidEmailOrPassword": "邮箱、名称或密码不正确",
   "auth.loginRequired": "请先登录",
   "auth.passwordUpdateFailed": "密码更新失败",
   "auth.selfPasswordResetForbidden": "请通过修改密码入口更新当前账号密码",

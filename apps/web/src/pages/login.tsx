@@ -2,7 +2,7 @@
  * 登录/注册页（/login）。
  *
  * 支持：
- * - 邮箱 + 密码登录
+ * - 邮箱或名称 + 密码登录
  * - 自愿启用后的身份验证器二阶段登录（TOTP / 恢复码）
  * - 独立 Passkey / 通行密钥登录
  *
@@ -37,30 +37,30 @@ import { LoginMfaDialog, type LoginMfaErrors, type LoginMfaState } from "@/pages
 import type { AuthenticatorMfaMethod } from "@renewlet/shared/schemas/auth";
 
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const REMEMBERED_LOGIN_EMAIL_STORAGE_KEY = "renewlet_login_email";
+const REMEMBERED_LOGIN_ACCOUNT_STORAGE_KEY = "renewlet_login_email";
 
-type LoginErrors = Partial<Record<"email" | "password" | "turnstile", string>>;
+type LoginErrors = Partial<Record<"account" | "password" | "turnstile", string>>;
 
-function readRememberedLoginEmail(): string {
+function readRememberedLoginAccount(): string {
   if (typeof window === "undefined") return "";
   try {
-    return window.localStorage.getItem(REMEMBERED_LOGIN_EMAIL_STORAGE_KEY)?.trim() ?? "";
+    return window.localStorage.getItem(REMEMBERED_LOGIN_ACCOUNT_STORAGE_KEY)?.trim() ?? "";
   } catch {
     return "";
   }
 }
 
-function rememberLoginEmail(email: string) {
+function rememberLoginAccount(account: string) {
   try {
-    window.localStorage.setItem(REMEMBERED_LOGIN_EMAIL_STORAGE_KEY, email);
+    window.localStorage.setItem(REMEMBERED_LOGIN_ACCOUNT_STORAGE_KEY, account);
   } catch {
     // 邮箱缓存只是表单便利，不参与认证；隐私模式或存储受限时静默退化为不记住账号。
   }
 }
 
-function forgetRememberedLoginEmail() {
+function forgetRememberedLoginAccount() {
   try {
-    window.localStorage.removeItem(REMEMBERED_LOGIN_EMAIL_STORAGE_KEY);
+    window.localStorage.removeItem(REMEMBERED_LOGIN_ACCOUNT_STORAGE_KEY);
   } catch {
     // 同上，清理失败不应阻断登录流程。
   }
@@ -68,7 +68,7 @@ function forgetRememberedLoginEmail() {
 
 const Login = () => {
   const router = useRouter();
-  const emailInputRef = useRef<HTMLInputElement>(null);
+  const accountInputRef = useRef<HTMLInputElement>(null);
   const passwordInputRef = useRef<HTMLInputElement>(null);
   const turnstileFieldRef = useRef<HTMLDivElement>(null);
   const mountedRef = useRef(false);
@@ -79,9 +79,9 @@ const Login = () => {
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [isPasskeyLoading, setIsPasskeyLoading] = useState(false);
-  const [email, setEmail] = useState(readRememberedLoginEmail);
+  const [account, setAccount] = useState(readRememberedLoginAccount);
   const [password, setPassword] = useState('');
-  const [rememberEmail, setRememberEmail] = useState(true);
+  const [rememberAccount, setRememberAccount] = useState(true);
   const [turnstileToken, setTurnstileToken] = useState("");
   const [turnstileResetSignal, setTurnstileResetSignal] = useState(0);
   const [errors, setErrors] = useState<LoginErrors>({});
@@ -135,23 +135,23 @@ const Login = () => {
   }, []);
 
   const validate = () => {
-    const trimmedEmail = email.trim();
+    const trimmedAccount = account.trim();
     const nextErrors: LoginErrors = {};
 
-    if (!trimmedEmail) {
-      nextErrors.email = t("auth.validation.emailRequired");
-    } else if (!emailPattern.test(trimmedEmail)) {
-      nextErrors.email = t("auth.validation.emailInvalid");
+    if (!trimmedAccount) {
+      nextErrors.account = t("auth.validation.accountRequired");
+    } else if (!emailPattern.test(trimmedAccount) && trimmedAccount.length > 80) {
+      nextErrors.account = t("auth.validation.nameTooLong");
     }
     if (!password) nextErrors.password = t("auth.validation.passwordRequired");
     if (turnstileRequired && !turnstileToken) nextErrors.turnstile = t("auth.turnstileRequired");
 
-    return { nextErrors, trimmedEmail };
+    return { nextErrors, trimmedAccount };
   };
 
   const focusFirstError = (nextErrors: LoginErrors) => {
-    if (nextErrors.email) {
-      emailInputRef.current?.focus();
+    if (nextErrors.account) {
+      accountInputRef.current?.focus();
       return;
     }
     if (nextErrors.password) {
@@ -172,18 +172,18 @@ const Login = () => {
     });
   };
 
-  const finishSuccessfulSession = useCallback((loginEmail: string) => {
+  const finishSuccessfulSession = useCallback((loginAccount: string) => {
     suppressConditionalPasskeyRef.current = true;
     cancelPasskeyCeremony();
     invalidateMfaVerifyFlows();
-    if (rememberEmail) {
-      rememberLoginEmail(loginEmail);
+    if (rememberAccount) {
+      rememberLoginAccount(loginAccount);
     } else {
-      forgetRememberedLoginEmail();
+      forgetRememberedLoginAccount();
     }
     // 登录成功后只跳转 sanitize 后的站内路径，避免 next 参数把 token/session 状态带到外站。
     router.push(getNextPath());
-  }, [cancelPasskeyCeremony, getNextPath, invalidateMfaVerifyFlows, rememberEmail, router]);
+  }, [cancelPasskeyCeremony, getNextPath, invalidateMfaVerifyFlows, rememberAccount, router]);
 
   const resetTurnstile = useCallback(() => {
     // Turnstile token 单次有效且会过期；登录失败、进入 MFA 或 challenge 异常后必须换新 token。
@@ -271,7 +271,7 @@ const Login = () => {
 
   const handleLogin = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    const { nextErrors, trimmedEmail } = validate();
+    const { nextErrors, trimmedAccount } = validate();
     if (Object.keys(nextErrors).length > 0) {
       setErrors(nextErrors);
       focusFirstError(nextErrors);
@@ -283,8 +283,8 @@ const Login = () => {
     setIsLoading(true);
     setErrors({});
     try {
-      const { data, error } = await authClient.signIn.email({
-        email: trimmedEmail,
+      const { data, error } = await authClient.signIn.password({
+        ...(emailPattern.test(trimmedAccount) ? { email: trimmedAccount } : { name: trimmedAccount }),
         password,
         // Turnstile 只保护邮箱密码提交；Passkey、MFA verify 和首次 setup 都不读取这个 token。
         ...(turnstileRequired ? { turnstileToken } : {}),
@@ -307,13 +307,13 @@ const Login = () => {
         cancelPasskeyCeremony();
         invalidateMfaVerifyFlows();
         resetTurnstile();
-        setMfaState({ ...data, email: trimmedEmail });
+        setMfaState({ ...data, account: trimmedAccount });
         setMfaMethod(preferredMfaMethod);
         setMfaCode("");
         setPassword("");
         return;
       }
-      finishSuccessfulSession(trimmedEmail);
+      finishSuccessfulSession(trimmedAccount);
     } catch (err: unknown) {
       resetTurnstile();
       reportClientError(err, { source: "login" });
@@ -360,7 +360,7 @@ const Login = () => {
         });
         return;
       }
-      finishSuccessfulSession(mfaState.email);
+      finishSuccessfulSession(mfaState.account);
     } catch (err: unknown) {
       if (!isCurrentFlow()) return;
       reportClientError(err, { source: "login-mfa", method: mfaMethod });
@@ -405,7 +405,7 @@ const Login = () => {
       <div className="hidden lg:flex lg:w-1/2 bg-linear-to-br from-primary/20 via-primary/10 to-background items-center justify-center p-12">
         <div className="max-w-md grid gap-8">
           <RenewletBrandLockup
-            title="Renewlet"
+            title="Todo"
             subtitle={t("app.tagline")}
             markSize="lg"
             titleClassName="text-3xl font-extrabold tracking-tight"
@@ -437,7 +437,7 @@ const Login = () => {
       <div className="auth-form-panel flex-1 flex items-center justify-center">
         <div className="w-full max-w-md grid gap-8">
           <RenewletBrandLockup
-            title="Renewlet"
+            title="Todo"
             subtitle={t("app.tagline")}
             className="justify-center lg:hidden"
             titleClassName="text-2xl font-extrabold tracking-tight"
@@ -452,26 +452,27 @@ const Login = () => {
 
           <div className="grid gap-6">
             <form onSubmit={handleLogin} className="grid gap-4" noValidate>
-              <FormField id="login-email" label={t("auth.email")} error={errors.email}>
+              <FormField id="login-account" label={t("auth.account")} error={errors.account}>
                 {(field) => (
                   <>
                 <div className="relative">
                   <Mail className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                   <Input
-                    ref={emailInputRef}
+                    ref={accountInputRef}
                     id={field.id}
-                    name="email"
-                    type="email"
-                    inputMode="email"
+                    name="account"
+                    type="text"
+                    inputMode="text"
+                    maxLength={254}
                     autoComplete="username webauthn"
                     enterKeyHint="next"
                     autoCapitalize="none"
                     spellCheck={false}
-                    placeholder="your@email.com"
-                    value={email}
+                    placeholder={t("auth.accountPlaceholder")}
+                    value={account}
                     onChange={(e) => {
-                      setEmail(e.target.value);
-                      clearError("email");
+                      setAccount(e.target.value);
+                      clearError("account");
                     }}
                     className="pl-10 bg-secondary border-border"
                     aria-invalid={field.invalid}
@@ -534,16 +535,16 @@ const Login = () => {
 
               <div className="flex items-center gap-2">
                 <Checkbox
-                  id="remember-login-email"
-                  checked={rememberEmail}
+                  id="remember-login-account"
+                  checked={rememberAccount}
                   onCheckedChange={(checked) => {
                     const nextRememberEmail = checked === true;
-                    setRememberEmail(nextRememberEmail);
-                    if (!nextRememberEmail) forgetRememberedLoginEmail();
+                    setRememberAccount(nextRememberEmail);
+                    if (!nextRememberEmail) forgetRememberedLoginAccount();
                   }}
                 />
-                <Label htmlFor="remember-login-email" className="cursor-pointer text-sm font-normal text-muted-foreground">
-                  {t("auth.rememberEmail")}
+                <Label htmlFor="remember-login-account" className="cursor-pointer text-sm font-normal text-muted-foreground">
+                  {t("auth.rememberAccount")}
                 </Label>
               </div>
 

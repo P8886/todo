@@ -66,7 +66,7 @@ msgstr "修改失败，请稍后重试"
 #. js-lingui-explicit-id
 #: src/i18n/descriptors/auth.ts:42
 msgid "auth.heroAnalyzeSpending"
-msgstr "分析支出趋势，优化订阅方案"
+msgstr "查看日历与完成记录"
 
 #. js-lingui-explicit-id
 #: src/i18n/descriptors/auth.ts:49
@@ -81,7 +81,7 @@ msgstr "创建管理员"
 #. js-lingui-explicit-id
 #: src/i18n/descriptors/auth.ts:48
 msgid "setup.title"
-msgstr "初始化 Renewlet"
+msgstr "初始化 Todo"
 
 #. js-lingui-explicit-id
 #: src/i18n/descriptors/auth.ts:55
@@ -106,7 +106,7 @@ msgstr "初始化管理员"
 #. js-lingui-explicit-id
 #: src/i18n/descriptors/auth.ts:41
 msgid "auth.heroRenewalReminder"
-msgstr "到期前自动提醒，避免忘记续费"
+msgstr "按计划提醒，完成后停止重复通知"
 
 #. js-lingui-explicit-id
 #: src/i18n/descriptors/auth.ts:52
@@ -381,7 +381,7 @@ msgstr "身份验证器验证码"
 #. js-lingui-explicit-id
 #: src/i18n/descriptors/auth.ts:39
 msgid "auth.heroTitle"
-msgstr "轻松管理你的所有订阅"
+msgstr "管理待办，按时完成"
 
 #. js-lingui-explicit-id
 #: src/i18n/descriptors/auth.ts:70
@@ -391,7 +391,7 @@ msgstr "输入登录邮箱，我们会发送一次性重置链接。"
 #. js-lingui-explicit-id
 #: src/i18n/descriptors/auth.ts:40
 msgid "auth.heroTrackCosts"
-msgstr "追踪所有订阅服务的费用"
+msgstr "管理重复待办与子任务"
 
 #. js-lingui-explicit-id
 #: src/i18n/descriptors/auth.ts:61
@@ -457,3 +457,23 @@ msgstr "验证并登录"
 #: src/i18n/descriptors/auth.ts:24
 msgid "auth.mfaCode"
 msgstr "验证码"
+
+#. js-lingui-explicit-id
+msgid "auth.account"
+msgstr "邮箱或名称"
+
+#. js-lingui-explicit-id
+msgid "auth.accountPlaceholder"
+msgstr "输入邮箱或创建用户时的名称"
+
+#. js-lingui-explicit-id
+msgid "auth.rememberAccount"
+msgstr "记住登录账号"
+
+#. js-lingui-explicit-id
+msgid "auth.validation.accountRequired"
+msgstr "请输入邮箱或名称"
+
+#. js-lingui-explicit-id
+msgid "auth.validation.nameTooLong"
+msgstr "名称不能超过 80 个字符"

@@ -14,7 +14,7 @@ import { Input } from "@/components/ui/input";
 import { useI18n } from "@/i18n/I18nProvider";
 import type { AuthenticatorMfaMethod, MfaRequiredResponse } from "@renewlet/shared/schemas/auth";
 
-export type LoginMfaState = MfaRequiredResponse & { email: string };
+export type LoginMfaState = MfaRequiredResponse & { account: string };
 export type LoginMfaErrors = Partial<Record<"code", string>>;
 
 interface LoginMfaDialogProps {
@@ -80,7 +80,7 @@ export function LoginMfaDialog({
             <div className="rounded-md border border-border bg-secondary/40 px-3 py-2 text-sm text-muted-foreground">
               <div className="flex items-center gap-2">
                 <ShieldCheck className="h-4 w-4 shrink-0 text-primary" />
-                <span className="min-w-0 truncate">{state.email}</span>
+                <span className="min-w-0 truncate">{state.account}</span>
               </div>
             </div>
 

@@ -2,6 +2,12 @@
 import { msg } from "@lingui/core/macro";
 
 export const messages = [
+  msg({ id: "auth.account", message: "邮箱或名称" }),
+  msg({ id: "auth.accountPlaceholder", message: "输入邮箱或创建用户时的名称" }),
+  msg({ id: "auth.rememberAccount", message: "记住登录账号" }),
+  msg({ id: "auth.validation.accountRequired", message: "请输入邮箱或名称" }),
+  msg({ id: "auth.validation.nameTooLong", message: "名称不能超过 80 个字符" }),
+
   msg({ id: "auth.email", message: "邮箱" }),
   msg({ id: "auth.password", message: "密码" }),
   msg({ id: "auth.forgotPassword", message: "忘记密码？" }),

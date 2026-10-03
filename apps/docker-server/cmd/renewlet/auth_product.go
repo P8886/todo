@@ -74,8 +74,17 @@ func handleAuthLogin(app core.App, e *core.RequestEvent) error {
 	if err := requireTurnstileForPasswordLogin(app, e.Request, body.TurnstileToken); err != nil {
 		return turnstileAPIError(e, err)
 	}
-	user, err := app.FindAuthRecordByEmail("users", body.Email)
-	if err != nil || !user.ValidatePassword(body.Password) {
+	var user *core.Record
+	if body.Email != nil {
+		user, err = app.FindAuthRecordByEmail("users", *body.Email)
+	} else {
+		var matches []*core.Record
+		matches, err = app.FindRecordsByFilter("users", "name = {:name}", "", 2, 0, dbx.Params{"name": *body.Name})
+		if err == nil && len(matches) == 1 {
+			user = matches[0]
+		}
+	}
+	if err != nil || user == nil || !user.ValidatePassword(body.Password) {
 		return e.BadRequestError(serverText(locale, "auth.invalidEmailOrPassword"), err)
 	}
 	if user.GetBool("banned") {

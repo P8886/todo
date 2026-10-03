@@ -256,6 +256,14 @@ export async function findUserByEmail(env: Env, email: string): Promise<UserRow 
   return await env.DB.prepare(`SELECT ${USER_COLUMNS} FROM users WHERE lower(email) = lower(?) LIMIT 1`).bind(email).first<UserRow>();
 }
 
+/** 名称必须唯一匹配；同名账号继续使用邮箱登录。 */
+export async function findUserByName(env: Env, name: string): Promise<UserRow | null> {
+  const result = await env.DB.prepare(`SELECT ${USER_COLUMNS} FROM users WHERE name = ? LIMIT 2`).bind(name).all<UserRow>();
+  const [user, duplicate] = result.results;
+  if (!user || duplicate) return null;
+  return user;
+}
+
 /** findUserById 只服务认证和管理员路径；公开用户响应仍需经过 toAdminUser/session schema。 */
 export async function findUserById(env: Env, id: string): Promise<UserRow | null> {
   return await env.DB.prepare(`SELECT ${USER_COLUMNS} FROM users WHERE id = ? LIMIT 1`).bind(id).first<UserRow>();

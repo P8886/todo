@@ -66,7 +66,7 @@ msgstr "Change failed. Please try again later."
 #. js-lingui-explicit-id
 #: src/i18n/descriptors/auth.ts:42
 msgid "auth.heroAnalyzeSpending"
-msgstr "Analyze spending trends and optimize your stack"
+msgstr "Browse your calendar and completion history"
 
 #. js-lingui-explicit-id
 #: src/i18n/descriptors/auth.ts:49
@@ -81,7 +81,7 @@ msgstr "Create admin"
 #. js-lingui-explicit-id
 #: src/i18n/descriptors/auth.ts:48
 msgid "setup.title"
-msgstr "Initialize Renewlet"
+msgstr "Initialize Todo"
 
 #. js-lingui-explicit-id
 #: src/i18n/descriptors/auth.ts:55
@@ -106,7 +106,7 @@ msgstr "initialize admin"
 #. js-lingui-explicit-id
 #: src/i18n/descriptors/auth.ts:41
 msgid "auth.heroRenewalReminder"
-msgstr "Get reminders before renewals so nothing slips by"
+msgstr "Get scheduled reminders until completion"
 
 #. js-lingui-explicit-id
 #: src/i18n/descriptors/auth.ts:52
@@ -381,7 +381,7 @@ msgstr "Authenticator code"
 #. js-lingui-explicit-id
 #: src/i18n/descriptors/auth.ts:39
 msgid "auth.heroTitle"
-msgstr "Manage all your subscriptions with ease"
+msgstr "Manage tasks and get things done"
 
 #. js-lingui-explicit-id
 #: src/i18n/descriptors/auth.ts:70
@@ -391,7 +391,7 @@ msgstr "Enter your login email and we will send a one-time reset link."
 #. js-lingui-explicit-id
 #: src/i18n/descriptors/auth.ts:40
 msgid "auth.heroTrackCosts"
-msgstr "Track costs across every subscription service"
+msgstr "Manage recurring tasks and subtasks"
 
 #. js-lingui-explicit-id
 #: src/i18n/descriptors/auth.ts:61
@@ -457,3 +457,23 @@ msgstr "Verify and sign in"
 #: src/i18n/descriptors/auth.ts:24
 msgid "auth.mfaCode"
 msgstr "Code"
+
+#. js-lingui-explicit-id
+msgid "auth.account"
+msgstr "Email or name"
+
+#. js-lingui-explicit-id
+msgid "auth.accountPlaceholder"
+msgstr "Enter your email or user name"
+
+#. js-lingui-explicit-id
+msgid "auth.rememberAccount"
+msgstr "Remember login account"
+
+#. js-lingui-explicit-id
+msgid "auth.validation.accountRequired"
+msgstr "Enter your email or name"
+
+#. js-lingui-explicit-id
+msgid "auth.validation.nameTooLong"
+msgstr "Names cannot exceed 80 characters"

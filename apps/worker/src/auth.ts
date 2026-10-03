@@ -40,6 +40,7 @@ import {
   enabledAdminCount,
   ensureSettings,
   findUserByEmail,
+  findUserByName,
   findUserById,
   hasEnabledAdmin,
   listUsers,
@@ -146,7 +147,9 @@ export async function login(request: Request, env: Env): Promise<Response> {
   const body = await readJson(request, loginBodySchema, locale);
   // 人机验证必须先于用户查询和密码校验；MFA/Passkey/setup 走各自认证流，不消费 turnstileToken。
   await requireTurnstileForPasswordLogin(request, env, body.turnstileToken, locale);
-  const user = await findUserByEmail(env, body.email.trim());
+  const user = "email" in body
+    ? await findUserByEmail(env, body.email.trim())
+    : await findUserByName(env, body.name);
   if (!user || !(await verifyPassword(body.password, user.password_hash))) {
     throw new HttpError(400, serverText(locale, "auth.invalidEmailOrPassword"));
   }

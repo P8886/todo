@@ -21,6 +21,7 @@ import (
 	"net/mail"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/pocketbase/pocketbase/core"
 	"github.com/pocketbase/pocketbase/tools/types"
@@ -145,16 +146,31 @@ type passkeyWebAuthnOptionsResponse struct {
 }
 
 type loginRequest struct {
-	Email    string `json:"email"`
-	Password string `json:"password"`
-	// turnstileToken 只保护邮箱密码登录提交；Passkey、MFA 二阶段和首次 setup 不能复用这个字段。
+	Email    *string `json:"email,omitempty"`
+	Name     *string `json:"name,omitempty"`
+	Password string  `json:"password"`
 	TurnstileToken string `json:"turnstileToken,omitempty"`
 }
 
 func (r *loginRequest) Validate(locale appLocale) error {
-	r.Email = strings.TrimSpace(r.Email)
+	if (r.Email == nil && r.Name == nil) || (r.Email != nil && r.Name != nil) {
+		return errors.New(serverText(locale, "auth.invalidEmailOrPassword"))
+	}
+	if r.Email != nil {
+		email := strings.TrimSpace(*r.Email)
+		if !isValidEmailAddress(email) {
+			return errors.New(serverText(locale, "auth.invalidEmailOrPassword"))
+		}
+		r.Email = &email
+	} else {
+		name := strings.TrimSpace(*r.Name)
+		if name == "" || utf8.RuneCountInString(name) > 80 {
+			return errors.New(serverText(locale, "auth.invalidEmailOrPassword"))
+		}
+		r.Name = &name
+	}
 	r.TurnstileToken = strings.TrimSpace(r.TurnstileToken)
-	if !isValidEmailAddress(r.Email) || r.Password == "" || len(r.Password) > 72 || len(r.TurnstileToken) > 2048 {
+	if r.Password == "" || len(r.Password) > 72 || len(r.TurnstileToken) > 2048 {
 		return errors.New(serverText(locale, "auth.invalidEmailOrPassword"))
 	}
 	return nil

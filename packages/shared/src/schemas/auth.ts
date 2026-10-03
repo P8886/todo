@@ -72,11 +72,15 @@ export const setupCreateBodySchema = z.object({
 }).strict();
 
 /** 登录请求不接受额外字段；Turnstile token 只服务密码登录前置校验，不参与 Passkey/MFA 二阶段。 */
-export const loginBodySchema = z.object({
-  email: z.email().max(254),
+const passwordLoginShape = {
   password: z.string().min(1).max(72),
   turnstileToken: z.string().trim().min(1).max(2048).optional(),
-}).strict();
+};
+export const loginBodySchema = z.union([
+  z.object({ email: z.email().max(254), ...passwordLoginShape }).strict(),
+  z.object({ name: z.string().trim().min(1).max(80), ...passwordLoginShape }).strict(),
+]);
+export type LoginBody = z.infer<typeof loginBodySchema>;
 
 export const mfaStatusPayloadSchema = z.object({
   enabled: z.boolean(),
