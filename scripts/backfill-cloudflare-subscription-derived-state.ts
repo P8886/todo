@@ -57,6 +57,7 @@ function requireLast<T>(rows: readonly T[], context: string): T {
 
 const customCycleUnitSchema = z.enum(["day", "week", "month", "year"]);
 const subscriptionBackfillRowSchema = z.object({
+  calendar_hidden: z.number(),
   id: z.string(),
   user_id: z.string(),
   name: z.string(),

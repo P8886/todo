@@ -42,6 +42,7 @@ const userColumnNames = [
 ] as const;
 
 export const SUBSCRIPTION_COLUMN_NAMES = [
+  "calendar_hidden",
   "id",
   "user_id",
   "name",
@@ -79,6 +80,7 @@ export const SUBSCRIPTION_COLUMN_NAMES = [
 ] as const;
 
 export const SUBSCRIPTION_COLLECTION_COLUMN_NAMES = [
+  "calendar_hidden",
   "id",
   "name",
   "logo",
@@ -376,6 +378,7 @@ export function toApiSubscriptionCollectionItem(row: SubscriptionCollectionRow):
     status: row.status,
     pinned: intToBool(row.pinned),
     publicHidden: intToBool(row.public_hidden),
+    showInCalendar: !intToBool(row.calendar_hidden),
     ...(row.payment_method ? { paymentMethod: row.payment_method } : {}),
     startDate: row.start_date,
     nextBillingDate: row.next_billing_date,

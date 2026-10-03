@@ -15,11 +15,10 @@ import {
   type RenewletExportMissingAssetReason,
   type RenewletExportMissingAssetReference,
 } from "@renewlet/shared/schemas/import-export";
-import { getAsset, getCustomConfig, getSettings, listSubscriptions, toApiSubscription } from "./db";
+import { getAsset, getCustomConfig, getSettings } from "./db";
 import { sanitizeSettingsForCloudBackup } from "./cloud-backup-sanitize";
 import { sha256Hex, snapshotId } from "./cloud-backup-remote";
 import { extensionFromMime, privateAssetIdFromLogo } from "./cloud-backup-utils";
-import { listExchangeRateSnapshots } from "./exchange-rate-snapshots";
 import { createStoredZipFromSources, type StoredZipSource } from "./zip-store";
 import type { Env } from "./types";
 
@@ -79,24 +78,6 @@ export async function buildCloudBackupExportZip(env: Env, userId: string): Promi
   const startedAt = performance.now();
   const exportedAt = new Date();
   const collector: ExportAssetCollector = { assets: [], assetById: new Map(), missingAssets: [] };
-  const subscriptions = await listSubscriptions(env, userId);
-  const exportSubscriptions = [];
-  for (const row of subscriptions) {
-    const subscription = { ...toApiSubscription(row) };
-    const assetId = privateAssetIdFromLogo(subscription.logo ?? null);
-    if (assetId && subscription.logo) {
-      const assetPath = await resolveExportAsset(env, userId, collector, {
-        assetId,
-        path: subscription.logo,
-        reference: "subscription.logo",
-        referenceId: subscription.id,
-      });
-      if (assetPath) subscription.logo = assetPath;
-      else delete subscription.logo;
-    }
-    exportSubscriptions.push(subscription);
-  }
-  const customConfig = await buildExportCustomConfig(env, userId, collector);
   // 云备份使用业务恢复 allowlist 组包；settings 必须经过 shared v1 投影，避免 Worker 与浏览器互导漂移。
   // sessions/MFA/passkey/tickets 和 R2 系统密钥对象都不进入 ZIP。
   const payload = renewletExportV1Schema.parse({
@@ -104,11 +85,9 @@ export async function buildCloudBackupExportZip(env: Env, userId: string): Promi
     schemaVersion: RENEWLET_EXPORT_SCHEMA_VERSION,
     exportedAt: exportedAt.toISOString(),
     data: {
-      subscriptions: exportSubscriptions,
+      subscriptions: [],
       taskBackup: await readTaskBackup(env, userId),
       settings: toRenewletExportSettingsV1(sanitizeSettingsForCloudBackup(await getSettings(env, userId))),
-      customConfig,
-      exchangeRateSnapshots: await listExchangeRateSnapshots(env, userId),
       ...(collector.assets.length > 0
         ? { assets: collector.assets.map(({ r2Key: _r2Key, ...asset }) => asset) }
         : {}),

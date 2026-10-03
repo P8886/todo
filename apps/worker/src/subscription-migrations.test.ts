@@ -4,7 +4,6 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { readSuccessData } from "./api-test-helpers";
-import { SUBSCRIPTION_COLUMN_NAMES, SUBSCRIPTION_COLUMNS } from "./db";
 import { readSubscriptions } from "./subscriptions";
 import { parsePrivateSubscriptionCursor } from "./subscription-list-filters";
 import {
@@ -56,7 +55,7 @@ describe("Cloudflare D1 subscription migrations", () => {
         "cost_sharing_next_collection_reminder_date",
       ]));
       expect(subscriptionColumnNames(db)).not.toContain("cost_sharing_collection_reminder_days");
-      expect(db.prepare(`SELECT ${SUBSCRIPTION_COLUMNS} FROM subscriptions`).all()).toHaveLength(1);
+      expect(db.prepare("SELECT id FROM subscriptions").all()).toHaveLength(1);
       expect(JSON.stringify(readCostSharingJson(db))).not.toContain("intervalMonths");
       expect(readScalar<number>(db, "SELECT cost_sharing_collection_reminder_enabled FROM subscriptions LIMIT 1")).toBe(1);
       expect(readScalar<string | null>(db, "SELECT cost_sharing_next_collection_reminder_date FROM subscriptions LIMIT 1")).toMatch(/^\d{4}-\d{2}-\d{2}$/);
@@ -87,7 +86,7 @@ describe("Cloudflare D1 subscription migrations", () => {
         "cost_sharing_next_collection_reminder_date",
       ]));
       expect(subscriptionColumnNames(db)).not.toContain("cost_sharing_collection_reminder_days");
-      expect(db.prepare(`SELECT ${SUBSCRIPTION_COLUMNS} FROM subscriptions`).all()).toHaveLength(1);
+      expect(db.prepare("SELECT id FROM subscriptions").all()).toHaveLength(1);
       expect(JSON.stringify(readCostSharingJson(db))).not.toContain("intervalMonths");
       expect(readScalar<number>(db, "SELECT cost_sharing_collection_reminder_enabled FROM subscriptions LIMIT 1")).toBe(0);
       expect(readScalar<string | null>(db, "SELECT cost_sharing_next_collection_reminder_date FROM subscriptions LIMIT 1")).toBeNull();
@@ -108,6 +107,7 @@ describe("Cloudflare D1 subscription migrations", () => {
       applyMigration(db, "0035_rebuild_cost_sharing_collection_reminder_schema.sql");
       applyMigration(db, "0036_subscription_derived_state_v2.sql");
       applyMigration(db, "0039_rebuild_subscription_collection_projections.sql");
+      applyMigration(db, "0047_subscription_calendar_visibility.sql");
 
       const response = await readSubscriptions(new Request("https://renewlet.test/api/app/subscriptions?limit=10"), {
         DB: new SqliteD1Database(db) as unknown as D1Database,
@@ -215,6 +215,7 @@ describe("Cloudflare D1 subscription migrations", () => {
       applyMigration(db, "0036_subscription_derived_state_v2.sql");
 
       applyMigration(db, "0039_rebuild_subscription_collection_projections.sql");
+      applyMigration(db, "0047_subscription_calendar_visibility.sql");
 
       expect(db.prepare(`SELECT subscription_id, user_id, name, category, status
         FROM subscription_list_index`).get()).toEqual({
@@ -264,7 +265,7 @@ describe("Cloudflare D1 subscription migrations", () => {
 
   it("paginates across pinned and lifecycle groups without duplicates", async () => {
     vi.useFakeTimers();
-    vi.setSystemTime(new Date("2026-08-17T23:59:00.000Z"));
+    vi.setSystemTime(new Date("2026-08-17T15:59:00.000Z"));
     const db = openSubscriptionMigrationDatabase();
     try {
       insertCostSharingSubscription(db, {
@@ -280,6 +281,7 @@ describe("Cloudflare D1 subscription migrations", () => {
       insertSubscriptionClone(db, { id: "sub_regular_active_tie", name: "Regular Active Tie", pinned: 0, status: "active" });
       insertSubscriptionClone(db, { id: "sub_regular_inactive", name: "Regular Inactive", pinned: 0, status: "expired" });
       applyMigration(db, "0039_rebuild_subscription_collection_projections.sql");
+      applyMigration(db, "0047_subscription_calendar_visibility.sql");
 
       const env = {
         DB: new SqliteD1Database(db) as unknown as D1Database,
@@ -297,7 +299,7 @@ describe("Cloudflare D1 subscription migrations", () => {
         cursor = body.nextCursor;
         if (page === 0) {
           expect(parsePrivateSubscriptionCursor(cursor ?? undefined)).toMatchObject({ asOf: "2026-08-17" });
-          vi.setSystemTime(new Date("2026-08-18T00:01:00.000Z"));
+          vi.setSystemTime(new Date("2026-08-17T16:01:00.000Z"));
         } else if (cursor) {
           expect(parsePrivateSubscriptionCursor(cursor)).toMatchObject({ asOf: "2026-08-17" });
         }
@@ -573,12 +575,13 @@ function insertSubscriptionClone(
   db: DatabaseSync,
   overrides: { id: string; name: string; pinned: number; status: string },
 ): void {
-  const source = db.prepare(`SELECT ${SUBSCRIPTION_COLUMNS} FROM subscriptions WHERE id = ?`).get("sub_migrated");
+  const columns = tableColumnNames(db, "subscriptions");
+  const source = db.prepare(`SELECT ${columns.join(", ")} FROM subscriptions WHERE id = ?`).get("sub_migrated");
   if (!source) throw new Error("Missing source subscription");
   const row: Record<string, SQLInputValue> = { ...source, ...overrides, next_billing_date: "2999-09-01" };
-  const placeholders = SUBSCRIPTION_COLUMN_NAMES.map(() => "?").join(", ");
-  db.prepare(`INSERT INTO subscriptions (${SUBSCRIPTION_COLUMNS}) VALUES (${placeholders})`)
-    .run(...SUBSCRIPTION_COLUMN_NAMES.map((column) => row[column] ?? null));
+  const placeholders = columns.map(() => "?").join(", ");
+  db.prepare(`INSERT INTO subscriptions (${columns.join(", ")}) VALUES (${placeholders})`)
+    .run(...columns.map((column) => row[column] ?? null));
 }
 
 function costSharingJson(options: { intervalMonths?: number }) {

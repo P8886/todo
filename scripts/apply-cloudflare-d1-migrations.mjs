@@ -8,12 +8,24 @@
  * 任一步失败都必须阻断 Worker 更新；各持久阶段可由下一次部署从数据库状态安全重放。
  */
 import { spawn } from "node:child_process";
+import { existsSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { checkCloudflareMigrationSafety } from "./check-cloudflare-migration-safety.mjs";
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+
+function pnpmInvocation() {
+  if (process.platform !== "win32") return { command: "pnpm", args: [] };
+  const packageManager = process.env["npm_execpath"];
+  if (packageManager && /\.(?:c|m)?js$/i.test(packageManager)) {
+    return { command: process.env["npm_node_execpath"] ?? process.execPath, args: [packageManager] };
+  }
+  const bundledPackageManager = resolve(dirname(process.execPath), "..", "node_modules", "pnpm", "bin", "pnpm.mjs");
+  if (!existsSync(bundledPackageManager)) throw new Error("Unable to locate pnpm's JavaScript CLI from this Windows process");
+  return { command: process.execPath, args: [bundledPackageManager] };
+}
 
 const retryablePatterns = [
   /\[code:\s*7429\]/i,
@@ -109,7 +121,8 @@ function isRetryableD1MigrationFailure(output) {
 
 function runWranglerMigration(args) {
   return new Promise((resolvePromise) => {
-    const child = spawn("pnpm", args, {
+    const invocation = pnpmInvocation();
+    const child = spawn(invocation.command, [...invocation.args, ...args], {
       cwd: repoRoot,
       env: process.env,
       stdio: ["inherit", "pipe", "pipe"],

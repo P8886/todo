@@ -51,6 +51,7 @@ type importPayload struct {
 }
 
 type importSubscription struct {
+	ShowInCalendar               *bool                  `json:"showInCalendar,omitempty"`
 	Name                         string                 `json:"name"`
 	Logo                         *string                `json:"logo,omitempty"`
 	Price                        string                 `json:"price"`
@@ -212,6 +213,9 @@ func isImportTooLargeError(err error) bool {
 }
 
 func validateImportPayload(payload importPayload, conflictMode string, skipIndexes []int, maxSubscriptions int, _ appLocale) error {
+	if len(payload.Subscriptions) > 0 {
+		return errors.New("Todo imports tasks and settings only")
+	}
 	if conflictMode != "replace" && conflictMode != "skip" {
 		return errors.New("IMPORT_CONFLICT_MODE_INVALID")
 	}
@@ -447,6 +451,7 @@ func setImportSubscriptionRecord(record *core.Record, userID string, subscriptio
 	record.Set("status", subscription.Status)
 	record.Set("pinned", subscription.Pinned)
 	record.Set("publicHidden", subscription.PublicHidden)
+	record.Set("calendarHidden", subscription.ShowInCalendar != nil && !*subscription.ShowInCalendar)
 	record.Set("paymentMethod", optionalString(subscription.PaymentMethod))
 	record.Set("startDate", optionalString(subscription.StartDate))
 	record.Set("nextBillingDate", subscription.NextBillingDate)

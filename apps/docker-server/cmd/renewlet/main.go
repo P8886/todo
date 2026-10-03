@@ -67,9 +67,6 @@ func main() {
 	logUpstreamHTTPProxyEnvironment(nil)
 
 	app := pocketbase.New()
-	if err := registerSubscriptionRenewalCron(app); err != nil {
-		log.Fatal(err)
-	}
 	if err := registerNotificationCron(app); err != nil {
 		log.Fatal(err)
 	}

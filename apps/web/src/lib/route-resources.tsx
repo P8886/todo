@@ -1,15 +1,6 @@
 import type { ComponentType, ReactElement } from "react";
 import type { QueryClient } from "@tanstack/react-query";
-import {
-  AdminUsersPageSkeleton,
-  CalendarPageSkeleton,
-  DashboardPageSkeleton,
-  DocumentRouteSkeleton,
-  LightweightRouteSkeleton,
-  SettingsPageSkeleton,
-  StatisticsPageSkeleton,
-  SubscriptionsPageSkeleton,
-} from "@/components/loading-skeleton";
+import { AdminUsersPageSkeleton, CalendarPageSkeleton, DocumentRouteSkeleton, LightweightRouteSkeleton, SettingsPageSkeleton } from "@/components/loading-skeleton";
 import { readProductSession } from "@/services/product-session";
 
 // 路由资源只响应 render 或链接 hover/focus/touch 意图预加载；登录后禁止空闲遍历全部私有 chunk。
@@ -32,43 +23,28 @@ interface RouteResource {
 }
 
 const loadPrivateAppShell = () => import("@/components/private-app-shell");
-const loadDashboard = () => import("@/pages/dashboard");
-const loadSubscriptions = () => import("@/pages/subscriptions");
 const loadTasks = () => import("@/pages/tasks");
 const loadCalendar = () => import("@/pages/calendar");
-const loadStatistics = () => import("@/pages/statistics");
 const loadSettings = () => import("@/pages/settings");
 const loadSetup = () => import("@/pages/setup");
 const loadLogin = () => import("@/pages/login");
 const loadPrivacy = () => import("@/pages/privacy");
 const loadTerms = () => import("@/pages/terms");
-const loadPublicStatus = () => import("@/pages/public-status");
 const loadAdminUsers = () => import("@/pages/admin/users");
 const loadForgotPassword = () => import("@/pages/forgot-password");
 const loadResetPassword = () => import("@/pages/reset-password");
 const loadNotFound = () => import("@/pages/not-found");
 const loadPrivateShellData = () => import("@/lib/route-preloads/private-shell");
-const loadOverviewData = () => import("@/lib/route-preloads/overview");
-const loadSubscriptionsData = () => import("@/lib/route-preloads/subscriptions");
 const loadTasksData = () => import("@/lib/route-preloads/tasks");
 const loadCalendarData = () => import("@/lib/route-preloads/calendar");
 const loadSettingsData = () => import("@/lib/route-preloads/settings");
 
-function DashboardRouteFallback() {
-  return <DashboardPageSkeleton />;
-}
 
-function SubscriptionsRouteFallback() {
-  return <SubscriptionsPageSkeleton />;
-}
 
 function CalendarRouteFallback() {
   return <CalendarPageSkeleton />;
 }
 
-function StatisticsRouteFallback() {
-  return <StatisticsPageSkeleton />;
-}
 
 function SettingsRouteFallback() {
   return <SettingsPageSkeleton />;
@@ -87,18 +63,11 @@ function LightweightRouteFallback() {
 }
 
 export const routeResources = {
-  dashboard: {
+  home: {
     path: "/",
-    load: loadDashboard,
-    fallback: DashboardRouteFallback,
-    loadData: loadOverviewData,
-    usesPrivateShell: true,
-  },
-  subscriptions: {
-    path: "/subscriptions",
-    load: loadSubscriptions,
-    fallback: SubscriptionsRouteFallback,
-    loadData: loadSubscriptionsData,
+    load: loadTasks,
+    fallback: LightweightRouteFallback,
+    loadData: loadTasksData,
     usesPrivateShell: true,
   },
   tasks: {
@@ -113,13 +82,6 @@ export const routeResources = {
     load: loadCalendar,
     fallback: CalendarRouteFallback,
     loadData: loadCalendarData,
-    usesPrivateShell: true,
-  },
-  statistics: {
-    path: "/statistics",
-    load: loadStatistics,
-    fallback: StatisticsRouteFallback,
-    loadData: loadOverviewData,
     usesPrivateShell: true,
   },
   settings: {
@@ -165,11 +127,6 @@ export const routeResources = {
     load: loadTerms,
     fallback: DocumentRouteFallback,
   },
-  publicStatus: {
-    path: "/status",
-    load: loadPublicStatus,
-    fallback: LightweightRouteFallback,
-  },
   notFound: {
     path: "*",
     load: loadNotFound,
@@ -179,14 +136,13 @@ export const routeResources = {
 
 const resourcesByExactPath = new Map<string, RouteResource>(
   Object.values(routeResources)
-    .filter((resource) => resource.path !== "*" && resource.path !== "/status")
+    .filter((resource) => resource.path !== "*")
     .map((resource) => [resource.path, resource]),
 );
 
 const inFlightPreloads = new Map<string, Promise<void>>();
 
 function routeResourceForPathname(pathname: string): RouteResource | null {
-  if (pathname.startsWith("/status/")) return routeResources.publicStatus;
   return resourcesByExactPath.get(pathname) ?? null;
 }
 

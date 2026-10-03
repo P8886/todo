@@ -1,212 +1,72 @@
-# Renewlet
+# Todo
 
-<p align="center">
-  <img src="./apps/web/public/logo.svg" alt="Renewlet" width="320">
-</p>
+从 Renewlet 独立抽出的完整待办项目。前端、API、后台提醒和数据库均在本目录运行，不依赖原项目的运行实例或数据目录。
 
-<p align="center">
-  <a href="README.zh-CN.md">简体中文</a> · <a href="README.md">English</a>
-</p>
+## 功能
 
-<p align="center">
-  <img alt="Self-hosted" src="https://img.shields.io/badge/self--hosted-0f172a?style=flat-square">
-  <img alt="Docker" src="https://img.shields.io/badge/Docker-ready-2496ed?style=flat-square">
-  <img alt="Cloudflare Workers" src="https://img.shields.io/badge/Cloudflare%20Workers-ready-f38020?style=flat-square">
-  <img alt="Memory 20-30MiB" src="https://img.shields.io/badge/memory-20--30MiB-10b981?style=flat-square">
-  <img alt="MIT License" src="https://img.shields.io/badge/license-MIT-111827?style=flat-square">
-</p>
+- 待办创建、编辑、删除、启停，标题、备注、开始与结束日期。
+- 单次、每日、工作日、每周、每月、每年、自选星期重复；保留多星期、多月日、多年度日期规则。
+- 按任务及发生日期保存完成记录，支持撤销完成；子任务及其每次完成记录独立持久化。
+- 到点提醒、每隔指定分钟重复提醒至完成，通知去重、失败重试、历史记录和渠道测试。
+- 今日、本周、本月、本年、全部筛选，标题及备注搜索，逾期提示、同任务记录分组与折叠。
+- 桌面及手机待办日历、年月切换、当天列表、日历中编辑、是否显示在日历开关。
+- 中国法定节假日跳过、调休补班、年度数据与持久缓存，两套后端与前端共用相同规则。
+- 邮箱或名称登录、用户管理、密码重置、TOTP、恢复码、Passkey、访问安全设置。
+- 主题、颜色、语言、农历、时区；Telegram、邮件、Webhook、钉钉、企业微信、Bark、NotifyX、Server酱、Discord、PushPlus 等原有通知渠道。
+- JSON/ZIP 导入、待办 ZIP 导出、跳过或替换冲突、云备份与恢复、通知凭据的可选导出。
 
-Renewlet is a self-hosted subscription ledger for recurring expenses. See what you spend, what is due next, and get a reminder before renewal.
+订阅管理、费用统计、公开订阅页、订阅日历订阅源、AI 订阅识别、订阅媒体管理及续费调度不作为 Todo 功能提供。
 
-Run it in a single Docker container or deploy it to Cloudflare Workers.
+## 本地运行
 
-## Demo
+需要 Node.js `>=24.19.0 <25` 或 `>=26.5.0 <27`、pnpm `11.20.0`，Docker 后端本地开发还需要 Go（版本见 `apps/docker-server/go.mod`）。
 
-<https://demo.renewlet.cc/>
-
-Sign in with `demo@renewlet.local` / `renewlet-demo`. Data resets regularly; do not enter real information or credentials.
-
-<p align="center">
-  <img src="./docs/screenshots/renewlet-dashboard-en.png" alt="Renewlet dashboard showing monthly spend, upcoming renewals, and spending distribution" width="100%">
-</p>
-
-## Features
-
-- Keep prices, billing cycles, renewal dates, payment methods, and notes in one place.
-- Review monthly or yearly spending, track a budget, and convert between currencies.
-- Send reminders in your timezone through Telegram, Notifyx, Webhook, WeCom, DingTalk, email, Bark, ServerChan, Discord, or PushPlus.
-- Turn screenshots, notes, or tables into editable drafts, then review them before import. You can also import or export Renewlet data, or migrate from Wallos.
-- Add all or individual subscriptions to a calendar, or share a public status page with prices hidden when needed.
-- Secure the account with an authenticator, recovery codes, or passkeys, and optionally protect password login with Cloudflare Turnstile.
-- Connect CLI tools, Shortcuts, and other automation through the read-only [Public API](docs/public-api.md).
-
-## Docker Quick Start
-
-Requirements: Docker and Docker Compose v2.
-
-```bash
-mkdir -p renewlet && cd renewlet
-curl -fsSL https://raw.githubusercontent.com/zhiyingzzhou/renewlet/main/deploy/docker-deploy.sh | bash
-docker compose up -d
+```powershell
+cd D:\zSystemFolder\Desktop\_gitHub项目\todo
+pnpm install --frozen-lockfile
 ```
 
-After it starts, open:
+两个终端分别启动：
 
-```text
-http://localhost:3000/setup
+```powershell
+pnpm dev:server
 ```
 
-Create the first administrator. The deploy script creates `docker-compose.yml`, `.env`, and `data/`, then writes `PB_ENCRYPTION_KEY` and `CRON_SECRET`.
-
-For production, pin a stable image tag:
-
-```bash
-sed -i.bak 's#RENEWLET_IMAGE=.*#RENEWLET_IMAGE="zhiyingzzhou/renewlet:0.3.27"#' .env
-docker compose pull
-docker compose up -d
+```powershell
+pnpm dev
 ```
 
-If Docker Hub is unavailable, use GHCR:
+打开 `http://localhost:5174/setup` 创建本项目管理员。API 默认 `3010`，数据库位于本项目 `apps/docker-server/pb_data`；不与 Renewlet 共用。可用 `VITE_DEV_PROXY_TARGET` 调整前端代理目标。
 
-```env
-RENEWLET_IMAGE="ghcr.io/zhiyingzzhou/renewlet:0.3.27"
+## Docker
+
+```powershell
+docker compose up -d --build
 ```
 
-## Cloudflare Workers
+默认访问 `http://localhost:3010`，独立数据卷为 `todo-pb-data`。按 `.env.example` 设置邮件、加密密钥及运行参数。
 
-<a href="https://deploy.workers.cloudflare.com/?url=https://github.com/zhiyingzzhou/renewlet"><img src="https://deploy.workers.cloudflare.com/button" alt="Deploy to Cloudflare"></a>
+## Cloudflare
 
-Click the button to deploy. To manage the Cloudflare resources yourself, follow the [Cloudflare Workers deployment guide](docs/cloudflare-workers-deploy.md).
+复用 Worker/D1 后端、每分钟 Cron 及原有受保护迁移部署流程。`wrangler.jsonc` 的 Worker/D1 名称为 `todo`，R2 为 `todo-assets`，D1 ID 是占位值。部署前创建本项目自己的资源并填写配置；本次迁移没有创建、修改或部署线上资源。
 
-For upgrades, update the existing repository as described in the guide instead of clicking the deploy button again.
-
-## Upgrade
-
-Back up your data and configuration first:
-
-```bash
-tar -czf renewlet-backup-$(date +%F).tgz .env docker-compose.yml data
+```powershell
+pnpm build:cloudflare
+pnpm deploy -- --config wrangler.generated.jsonc --maintenance-config wrangler.maintenance.generated.jsonc
 ```
 
-Update the Docker image:
+生成配置沿用 `scripts/generate-cloudflare-wrangler-config.ts` 的真实环境变量：`CLOUDFLARE_API_TOKEN`、`CLOUDFLARE_ACCOUNT_ID`、`WORKER_NAME`、`D1_DATABASE_ID`、`R2_BUCKET_NAME`、`CLOUDFLARE_OBSERVABILITY_PROFILE`；设置好后运行 `pnpm cloudflare:config:ci`。不使用原 Renewlet 的线上资源 ID。
 
-```bash
-sed -i.bak 's#RENEWLET_IMAGE=.*#RENEWLET_IMAGE="zhiyingzzhou/renewlet:0.3.27"#' .env
-docker compose pull
-docker compose up -d
-docker compose logs -f
-```
+## 从 Renewlet 恢复
 
-You can also update in the app by clicking the version number at the top of Renewlet and opening System Update.
+在原项目导出 ZIP 备份，然后在 Todo 的设置页选择该文件。预览后选择跳过或替换已有待办，再确认恢复。
 
-## Common Commands
+只恢复 `taskBackup` 中的待办、完成记录、子任务完成记录和文件中的设置。订阅、自定义订阅配置、货币快照与订阅图片不导入；备份未包含的已有待办保留。原项目不发生任何变化。
 
-```bash
-docker compose ps
-docker compose logs -f
-docker compose down
-```
+为保持旧备份和现有接口语义，内部 `@renewlet/*` 包名、认证字段、数据库迁移历史、设置契约及 v1 备份标识继续沿用。兼容表和共享类型不代表提供订阅管理功能。
 
-Common `.env` values:
+## 验证
 
-| Variable | Purpose |
-| --- | --- |
-| `PORT` | Public port, `3000` by default. |
-| `RENEWLET_IMAGE` | Docker image, `zhiyingzzhou/renewlet:latest` by default. |
-| `TZ` | Time zone for logs; reminders use each user's time zone. |
-| `PB_ENCRYPTION_KEY` | Encryption key for sensitive settings. Do not change it after deployment. |
-| `CRON_SECRET` | Bearer secret for external Cron requests. |
-| `RENEWLET_DEMO_MODE` | Enables demo mode. `false` by default. |
-| `RENEWLET_CUSTOM_HEAD_HTML` | Optional custom `<head>` content. Empty by default. |
-| `NOTIFICATION_SCHEDULER_ENABLED` | Enables the built-in notification scheduler. `true` by default. |
-| `HTTP_PROXY` / `HTTPS_PROXY` / `NO_PROXY` | Recommended proxy variables for outbound HTTP(S) requests from the Docker server. |
+`pnpm test:tasks` 执行待办相关测试，`pnpm typecheck:tasks` 检查两套 TypeScript 运行面。迁移记录见 [MIGRATION.md](MIGRATION.md)。完整 build 和线上部署另行执行。
 
-The full Docker environment template is in `.env.example`.
-
-### Upstream Proxy
-
-To proxy HTTP(S) requests made by the Docker server, set these values in `.env`:
-
-```env
-HTTP_PROXY="http://host.docker.internal:7890"
-HTTPS_PROXY="http://host.docker.internal:7890"
-NO_PROXY="localhost,127.0.0.1,.local"
-```
-
-Use the uppercase names by default. The lowercase alternatives are `http_proxy`, `https_proxy`, and `no_proxy`. Do not set both forms; when both are present, Go uses the uppercase value.
-
-If the proxy runs on the host, use an address the container can reach instead of `localhost` or `127.0.0.1`. Recreate the container after a change:
-
-```bash
-docker compose up -d --force-recreate
-```
-
-### Custom Head HTML
-
-To add a third-party service such as [Microsoft Clarity](https://learn.microsoft.com/en-us/clarity/setup-and-installation/clarity-setup), copy the provider's `<head>` code into `RENEWLET_CUSTOM_HEAD_HTML` unchanged. Wrap multiline values in single quotes when using a Docker `.env` file.
-
-Only add code you trust; it can access data on Renewlet pages. Restart the Docker container after a change, or rebuild and redeploy Cloudflare.
-
-## Screenshots
-
-<table>
-  <tr>
-    <td width="50%">
-      <strong>AI recognition</strong><br>
-      <img src="./docs/screenshots/renewlet-ai-recognition-en.png" alt="Renewlet AI recognition dialog showing the input state before turning text content into editable subscription drafts">
-    </td>
-    <td width="50%">
-      <strong>Public subscription status page</strong><br>
-      <img src="./docs/screenshots/renewlet-public-status-en.png" alt="Renewlet public subscription status page showing public subscription totals, prices, and subscription cards">
-    </td>
-  </tr>
-  <tr>
-    <td width="50%">
-      <strong>Subscriptions</strong><br>
-      <img src="./docs/screenshots/renewlet-subscriptions-en.png" alt="Renewlet subscriptions view with filters, tags, statuses, and service logos">
-    </td>
-    <td width="50%">
-      <strong>Statistics</strong><br>
-      <img src="./docs/screenshots/renewlet-statistics-en.png" alt="Renewlet statistics view with budget usage, category spending, and payment method charts">
-    </td>
-  </tr>
-  <tr>
-    <td width="50%">
-      <strong>Renewal calendar</strong><br>
-      <img src="./docs/screenshots/renewlet-calendar-en.png" alt="Renewlet renewal calendar showing monthly renewal events and estimated spend">
-    </td>
-    <td width="50%">
-      <strong>Notifications</strong><br>
-      <img src="./docs/screenshots/renewlet-notifications-en.png" alt="Renewlet notification settings showing channels and email configuration">
-    </td>
-  </tr>
-</table>
-
-### Mobile
-
-<table>
-  <tr>
-    <td width="50%">
-      <strong>Mobile subscriptions</strong><br>
-      <img src="./docs/screenshots/renewlet-subscriptions-h5-en.png" alt="Renewlet mobile subscriptions view with filters, subscription cards, logos, prices, and tags">
-    </td>
-    <td width="50%">
-      <strong>Mobile notification methods</strong><br>
-      <img src="./docs/screenshots/renewlet-notifications-h5-en.png" alt="Renewlet mobile notification methods view showing the email channel and SMTP email configuration">
-    </td>
-  </tr>
-</table>
-
-## Holiday Data
-
-Workday tasks use [bastengao/chinese-holidays-data](https://github.com/bastengao/chinese-holidays-data) for mainland China's holiday and makeup-workday calendar: holidays are skipped, while makeup workdays remain scheduled. The bundled 2025 and 2026 calendars have been checked against the State Council notices.
-
-Other years are fetched and cached as needed. See [workday calendar details](docs/task-workday-calendar.md) for caching, unavailable-year fallback, and the Cloudflare database migration.
-
-## Contributing
-
-Issues, documentation fixes, tests, and pull requests are welcome. For larger changes, open an issue first with the goal, use case, and rough approach.
-
-## License
-
-Renewlet is open-sourced under the [MIT License](LICENSE).
+原实现与本项目遵循 MIT 许可证，保留 [LICENSE](LICENSE)。

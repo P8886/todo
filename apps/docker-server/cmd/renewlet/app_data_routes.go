@@ -75,6 +75,7 @@ type assetInUseDetails struct {
 }
 
 type subscriptionWriteRequest struct {
+	ShowInCalendar               optionalJSONField[bool]                   `json:"showInCalendar"`
 	Name                         optionalJSONField[string]                 `json:"name"`
 	Logo                         optionalJSONField[string]                 `json:"logo"`
 	Price                        optionalJSONField[string]                 `json:"price"`
@@ -290,6 +291,11 @@ func handleSubscriptionUpdate(app core.App, e *core.RequestEvent) error {
 	if err != nil {
 		return e.NotFoundError(serverText(locale, "subscription.notFound"), err)
 	}
+	withoutVisibility := body
+	withoutVisibility.PublicHidden = optionalJSONField[bool]{}
+	if body.PublicHidden.Set && !withoutVisibility.HasChanges() {
+		return handleSinglePublicVisibilityUpdate(app, e, record, body.PublicHidden)
+	}
 	if err := applySubscriptionWriteRequest(record, body, false); err != nil {
 		return e.BadRequestError(validationErrorMessage(locale, "common.invalidRequestBody", err), err)
 	}
@@ -475,7 +481,7 @@ func findOwnedSubscription(app core.App, e *core.RequestEvent) (*core.Record, er
 func (r subscriptionWriteRequest) HasChanges() bool {
 	return r.Name.Set || r.Logo.Set || r.Price.Set || r.Currency.Set || r.BillingCycle.Set || r.CustomDays.Set ||
 		r.CustomCycleUnit.Set || r.OneTimeTermCount.Set || r.OneTimeTermUnit.Set || r.Category.Set || r.Status.Set ||
-		r.Pinned.Set || r.PublicHidden.Set || r.PaymentMethod.Set || r.StartDate.Set || r.NextBillingDate.Set ||
+		r.Pinned.Set || r.PublicHidden.Set || r.ShowInCalendar.Set || r.PaymentMethod.Set || r.StartDate.Set || r.NextBillingDate.Set ||
 		r.AutoRenew.Set || r.AutoCalculateNextBillingDate.Set || r.TrialEndDate.Set || r.Website.Set || r.Notes.Set ||
 		r.Tags.Set || r.ReminderDays.Set || r.RepeatReminderEnabled.Set || r.RepeatReminderInterval.Set ||
 		r.RepeatReminderWindow.Set || r.CostSharing.Set || r.Extra.Set
@@ -517,6 +523,12 @@ func applySubscriptionWriteRequest(record *core.Record, body subscriptionWriteRe
 	}
 	if err := setBoolRecordField(record, "pinned", body.Pinned, false); err != nil {
 		return err
+	}
+	if body.ShowInCalendar.Set {
+		if body.ShowInCalendar.Null {
+			return errors.New("SHOW_IN_CALENDAR_REQUIRED")
+		}
+		record.Set("calendarHidden", !body.ShowInCalendar.Value)
 	}
 	if err := setBoolRecordField(record, "publicHidden", body.PublicHidden, false); err != nil {
 		return err

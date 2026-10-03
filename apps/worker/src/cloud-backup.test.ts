@@ -70,6 +70,7 @@ function fakeEnv(handler: (query: FakeD1Query) => unknown | Promise<unknown>): E
           },
         } as D1PreparedStatement;
       },
+      batch: async (statements: D1PreparedStatement[]) => statements.map(() => d1Run(1)),
     } as unknown as D1Database,
     ASSETS: {} as Fetcher,
     ASSETS_BUCKET: {} as R2Bucket,

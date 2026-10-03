@@ -1,5 +1,4 @@
 import { writeFileSync } from "node:fs";
-import { subscriptionCollectionContractFixture } from "@renewlet/shared/contract-fixtures";
 import { describe, expect, it, vi } from "vitest";
 
 // 路由导出只验证 Hono 注册结果；隔离通知实现可防止 Node 测试进程加载 cloudflare:sockets，且不改变真实注册路径。
@@ -20,9 +19,8 @@ describe("Worker product route manifest", () => {
     const manifest = workerProductRouteManifest();
     expect(manifest).toEqual(expect.arrayContaining([
       { path: "/api/app/notifications/history", methods: ["GET"] },
-      { path: "/api/app/notifications/overview", methods: ["GET"] },
-      { path: "/api/app/subscriptions/calendar-feeds", methods: ["GET"] },
-      ...subscriptionCollectionContractFixture.manifestRoutes,
+      { path: "/api/app/tasks", methods: ["GET", "POST"] },
+      { path: "/api/app/tasks/today", methods: ["GET"] },
     ]));
     expect(manifest).not.toContainEqual({ path: "/api/app/calendar-feeds", methods: ["GET"] });
 

@@ -153,6 +153,7 @@ export interface AuthSecuritySettingsRow {
 
 /** D1 订阅行模型；snake_case 与整数布尔必须在 `toApiSubscription` 里收敛到 shared schema。 */
 export interface SubscriptionRow {
+  calendar_hidden: number;
   id: string;
   user_id: string;
   name: string;
@@ -192,6 +193,7 @@ export interface SubscriptionRow {
 
 /** 私有集合查询只读取轻量 DTO 所需列，详情字段不会进入列表、统计或日历的 D1 结果集。 */
 export type SubscriptionCollectionRow = Pick<SubscriptionRow,
+  | "calendar_hidden"
   | "id"
   | "name"
   | "logo"

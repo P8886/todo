@@ -49,6 +49,7 @@ type subscriptionCollectionItemResponse struct {
 	Status                       string                 `json:"status"`
 	Pinned                       bool                   `json:"pinned"`
 	PublicHidden                 bool                   `json:"publicHidden"`
+	ShowInCalendar               bool                   `json:"showInCalendar"`
 	PaymentMethod                *string                `json:"paymentMethod,omitempty"`
 	StartDate                    *string                `json:"startDate"`
 	NextBillingDate              string                 `json:"nextBillingDate"`
@@ -65,6 +66,8 @@ type subscriptionFacetsResponse struct {
 	Tags           []string         `json:"tags"`
 	VisibleCount   int64            `json:"visibleCount"`
 	HiddenCount    int64            `json:"hiddenCount"`
+	ExpiredCount   int64            `json:"expiredCount"`
+	LifetimeCount  int64            `json:"lifetimeCount"`
 }
 
 func handleSubscriptionsList(app core.App, e *core.RequestEvent) error {
@@ -118,10 +121,20 @@ func handleSubscriptionsCalendar(app core.App, e *core.RequestEvent) error {
 	if !isValidDateOnly(from) || !isValidDateOnly(to) || from > to {
 		return e.BadRequestError(serverText(requestLocale(e.Request), "common.invalidRequestParameters"), nil)
 	}
-	return writeSubscriptionCollection(app, e, subscriptionListQuery{
+	page, err := boundedSubscriptionCollection(app, e, subscriptionListQuery{
 		NextBillingFrom: from,
 		NextBillingTo:   to,
 	})
+	if err != nil {
+		return err
+	}
+	visible := make([]*core.Record, 0, len(page.Rows))
+	for _, record := range page.Rows {
+		if !record.GetBool("calendarHidden") {
+			visible = append(visible, record)
+		}
+	}
+	return apiSuccessJSON(e, http.StatusOK, subscriptionCollectionResponse{Subscriptions: subscriptionCollectionItemsFromRecords(visible)})
 }
 
 func writeSubscriptionCollection(app core.App, e *core.RequestEvent, query subscriptionListQuery) error {
@@ -181,14 +194,19 @@ func handleSubscriptionsExport(app core.App, e *core.RequestEvent) error {
 
 func handleSubscriptionsFacets(app core.App, e *core.RequestEvent) error {
 	var counts struct {
-		Total        int64 `db:"total"`
-		VisibleCount int64 `db:"visible_count"`
-		HiddenCount  int64 `db:"hidden_count"`
+		Total         int64 `db:"total"`
+		VisibleCount  int64 `db:"visible_count"`
+		HiddenCount   int64 `db:"hidden_count"`
+		ExpiredCount  int64 `db:"expired_count"`
+		LifetimeCount int64 `db:"lifetime_count"`
 	}
+	today := subscriptionQueryToday(app, e.Auth, subscriptionListQuery{})
 	err := app.DB().NewQuery(`SELECT COUNT(*) AS total,
 		COALESCE(SUM(CASE WHEN public_hidden = 0 THEN 1 ELSE 0 END), 0) AS visible_count,
-		COALESCE(SUM(CASE WHEN public_hidden = 1 THEN 1 ELSE 0 END), 0) AS hidden_count
-		FROM subscription_list_index WHERE user_id = {:user}`).Bind(dbx.Params{"user": e.Auth.Id}).One(&counts)
+		COALESCE(SUM(CASE WHEN public_hidden = 1 THEN 1 ELSE 0 END), 0) AS hidden_count,
+		COALESCE(SUM(CASE WHEN status = 'expired' OR (status IN ('active', 'trial') AND next_billing_date < {:today}) THEN 1 ELSE 0 END), 0) AS expired_count,
+		COALESCE(SUM(CASE WHEN billing_cycle = 'one-time' AND COALESCE(one_time_term_count, 0) <= 0 THEN 1 ELSE 0 END), 0) AS lifetime_count
+		FROM subscription_list_index WHERE user_id = {:user}`).Bind(dbx.Params{"user": e.Auth.Id, "today": today}).One(&counts)
 	if err != nil {
 		return e.InternalServerError(serverText(requestLocale(e.Request), "common.internalError"), err)
 	}
@@ -223,6 +241,8 @@ func handleSubscriptionsFacets(app core.App, e *core.RequestEvent) error {
 		Tags:           tags,
 		VisibleCount:   counts.VisibleCount,
 		HiddenCount:    counts.HiddenCount,
+		ExpiredCount:   counts.ExpiredCount,
+		LifetimeCount:  counts.LifetimeCount,
 	})
 }
 
@@ -255,6 +275,7 @@ func subscriptionCollectionAPIFromRecord(record *core.Record) subscriptionCollec
 		Status:                       record.GetString("status"),
 		Pinned:                       record.GetBool("pinned"),
 		PublicHidden:                 record.GetBool("publicHidden"),
+		ShowInCalendar:               !record.GetBool("calendarHidden"),
 		PaymentMethod:                trimmedSubscriptionString(record.GetString("paymentMethod")),
 		StartDate:                    trimmedSubscriptionString(record.GetString("startDate")),
 		NextBillingDate:              record.GetString("nextBillingDate"),

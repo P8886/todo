@@ -326,6 +326,22 @@ test("does not resurrect a subscription Feed revoked after migration 0035", asyn
   }
 });
 
+test("accepts the calendar visibility column added after migration 0035", async () => {
+  const client = openPre0035Database();
+  try {
+    await prepareCalendarFeedsFor0035(client);
+    apply0035WithD1ForeignKeys(client);
+    client.db.exec(readFileSync(resolve(repoRoot, "apps/worker/migrations/0047_subscription_calendar_visibility.sql"), "utf8"));
+    client.db.prepare("INSERT INTO d1_migrations (name) VALUES (?)").run("0047_subscription_calendar_visibility.sql");
+
+    assert.deepEqual(await prepareCalendarFeedsFor0035(client), { action: "skipped", feeds: 2 });
+    assert.deepEqual(await restoreCalendarFeedsAfter0035(client), { action: "restored", feeds: 2 });
+    assert.equal(client.db.prepare("SELECT calendar_hidden FROM subscriptions WHERE id = ?").get(subscriptionId)?.["calendar_hidden"], 0);
+  } finally {
+    client.db.close();
+  }
+});
+
 test("preserves a mismatched-owner backup as a mixed-state blocker", async () => {
   const client = openPre0035Database();
   try {

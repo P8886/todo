@@ -160,9 +160,9 @@ async function foreignKeySignatures(client: D1Client, table: string): Promise<st
   )).sort();
 }
 
-async function tableDefinitionsValid(client: D1Client): Promise<boolean> {
+async function tableDefinitionsValid(client: D1Client, calendarVisibilityApplied: boolean): Promise<boolean> {
   const expected = {
-    subscriptions: subscriptionsColumns,
+    subscriptions: calendarVisibilityApplied ? [...subscriptionsColumns, column("calendar_hidden", 1, "0", 0, "INTEGER")] : subscriptionsColumns,
     subscription_list_index: listIndexColumns,
     subscription_tags: tagColumns,
     subscription_user_stats: statsColumns,
@@ -240,8 +240,12 @@ async function foreignKeysValid(client: D1Client): Promise<boolean> {
  */
 export async function probeDerivedBackfillState(client: D1Client): Promise<DerivedBackfillState> {
   const migrationRows = await client.query(
-    "SELECT name FROM d1_migrations WHERE name IN (?, ?)",
-    ["0036_subscription_derived_state_v2.sql", "0039_rebuild_subscription_collection_projections.sql"],
+    "SELECT name FROM d1_migrations WHERE name IN (?, ?, ?)",
+    [
+      "0036_subscription_derived_state_v2.sql",
+      "0039_rebuild_subscription_collection_projections.sql",
+      "0047_subscription_calendar_visibility.sql",
+    ],
     migrationRowSchema.parse,
   );
   const listRows = await tableColumnRows(client, "subscription_list_index");
@@ -274,7 +278,7 @@ export async function probeDerivedBackfillState(client: D1Client): Promise<Deriv
     backfillColumns: backfillRows.map((row) => row.name),
     primaryKeysValid: await primaryKeysValid(client),
     foreignKeysValid: await foreignKeysValid(client),
-    constraintsValid: await tableDefinitionsValid(client)
+    constraintsValid: await tableDefinitionsValid(client, migrationRows.some((row) => row.name === "0047_subscription_calendar_visibility.sql"))
       && await requiredIndexesValid(client)
       && await statsChecksValid(client),
     markerPresent: markerRows.length === 1,

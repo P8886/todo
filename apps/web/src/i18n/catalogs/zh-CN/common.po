@@ -596,7 +596,7 @@ msgstr "订阅列表"
 #. js-lingui-explicit-id
 #: src/i18n/descriptors/common.ts:5
 msgid "app.tagline"
-msgstr "订阅管理助手"
+msgstr "待办与提醒助手"
 
 #. js-lingui-explicit-id
 #: src/i18n/descriptors/common.ts:55

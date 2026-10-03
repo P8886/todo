@@ -17,7 +17,7 @@ import {
 import { customConfigSchema } from "@renewlet/shared/schemas/custom-config";
 import type { ApiAppSettings } from "@renewlet/shared/schemas/settings";
 import { mergeAppSettingsPatch } from "@renewlet/shared/settings-normalization";
-import { getSettings, listSubscriptions, newId, nowIso, parseJsonObject, toApiSubscription } from "./db";
+import { getSettings, newId, nowIso, parseJsonObject, toApiSubscription } from "./db";
 import { requestLocale, readJsonWithLimitAndSize, HttpError, successJson, type AppLocale } from "./http";
 import { serverText } from "./server-i18n";
 import { requireAuth } from "./auth";
@@ -49,7 +49,8 @@ async function previewImportRequest(request: Request, env: Env, metrics: { bodyB
   if (body.payload.taskBackup && body.payload.source !== "renewlet") {
     throw new HttpError(400, serverText(locale, "import.invalid"), "IMPORT_TASK_SOURCE_INVALID");
   }
-  const existing = await listSubscriptions(env, auth.user.id);
+  if (body.payload.subscriptions.length > 0) throw new HttpError(400, "Todo imports tasks and settings only.", "INVALID_PAYLOAD");
+  const existing: SubscriptionRow[] = [];
   return successJson(importPreviewPayloadSchema.parse(publicPreview(buildPreview(body.payload, body.conflictMode, existing, body.skipIndexes))));
 }
 
@@ -74,7 +75,8 @@ async function applyImportRequest(request: Request, env: Env, metrics: { bodyByt
   if (body.payload.taskBackup && body.payload.source !== "renewlet") {
     throw new HttpError(400, serverText(locale, "import.invalid"), "IMPORT_TASK_SOURCE_INVALID");
   }
-  const existing = await listSubscriptions(env, auth.user.id);
+  if (body.payload.subscriptions.length > 0) throw new HttpError(400, "Todo imports tasks and settings only.", "INVALID_PAYLOAD");
+  const existing: SubscriptionRow[] = [];
   const preview = buildPreview(body.payload, body.conflictMode, existing, body.skipIndexes);
   if (preview.summary.errors > 0) {
     throw new HttpError(400, serverText(locale, "import.previewFailed"), "IMPORT_PREVIEW_FAILED", publicPreview(preview));

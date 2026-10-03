@@ -27,7 +27,7 @@ export const SETTINGS_SECTIONS = [
   { id: "settings-uploaded-icons", labelKey: "settings.sectionNav.uploadedIcons" },
   { id: "settings-ai-recognition", labelKey: "settings.sectionNav.aiRecognition" },
   { id: "settings-budget", labelKey: "settings.sectionNav.budget" },
-  { id: "settings-data-config", labelKey: "settings.sectionNav.dataConfig" },
+  { id: "settings-data-config", labelKey: "taskData.title" },
   { id: "settings-cloud-backup", labelKey: "settings.sectionNav.cloudBackup" },
   { id: "settings-exchange", labelKey: "settings.sectionNav.exchange" },
   { id: "settings-calendar-feed", labelKey: "settings.sectionNav.calendarFeed" },
@@ -36,6 +36,8 @@ export const SETTINGS_SECTIONS = [
   { id: "settings-timezone", labelKey: "settings.sectionNav.timezone" },
   { id: "settings-notifications", labelKey: "settings.sectionNav.notifications" },
 ] as const;
+
+const TODO_SETTINGS_SECTIONS = SETTINGS_SECTIONS.filter((section) => ["settings-account", "settings-access-security", "settings-appearance", "settings-display", "settings-data-config", "settings-cloud-backup", "settings-timezone", "settings-notifications"].includes(section.id));
 
 export type SettingsSectionDefinition = typeof SETTINGS_SECTIONS[number];
 export type SettingsSectionId = SettingsSectionDefinition["id"];
@@ -47,8 +49,8 @@ export function createSettingsSections({
   canManageAccessSecurity: boolean;
 }): SettingsSectionList {
   return canManageAccessSecurity
-    ? SETTINGS_SECTIONS
-    : SETTINGS_SECTIONS.filter((section) => section.id !== "settings-access-security");
+    ? TODO_SETTINGS_SECTIONS
+    : TODO_SETTINGS_SECTIONS.filter((section) => section.id !== "settings-access-security");
 }
 
 /**

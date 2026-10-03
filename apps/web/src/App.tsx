@@ -17,17 +17,13 @@ import {
 } from "@/lib/route-resources";
 
 const PrivateAppShell = lazy(lazyPrivateAppShellLoader);
-const Dashboard = lazy(lazyRouteLoader("dashboard"));
-const Subscriptions = lazy(lazyRouteLoader("subscriptions"));
 const Tasks = lazy(lazyRouteLoader("tasks"));
 const Calendar = lazy(lazyRouteLoader("calendar"));
-const Statistics = lazy(lazyRouteLoader("statistics"));
 const Settings = lazy(lazyRouteLoader("settings"));
 const Setup = lazy(lazyRouteLoader("setup"));
 const Login = lazy(lazyRouteLoader("login"));
 const Privacy = lazy(lazyRouteLoader("privacy"));
 const Terms = lazy(lazyRouteLoader("terms"));
-const PublicStatus = lazy(lazyRouteLoader("publicStatus"));
 const AdminUsers = lazy(lazyRouteLoader("adminUsers"));
 const ForgotPassword = lazy(lazyRouteLoader("forgotPassword"));
 const ResetPassword = lazy(lazyRouteLoader("resetPassword"));
@@ -47,11 +43,9 @@ export default function App() {
       <Suspense fallback={<RouteFallback />}>
         <Routes>
           <Route element={<ProtectedRoute><PrivateAppShell /></ProtectedRoute>}>
-            <Route index element={<Dashboard />} />
-            <Route path="subscriptions" element={<Subscriptions />} />
+            <Route index element={<Tasks />} />
             <Route path="tasks" element={<Tasks />} />
             <Route path="calendar" element={<Calendar />} />
-            <Route path="statistics" element={<Statistics />} />
             <Route path="settings" element={<Settings />} />
             <Route path="admin/users" element={<ProtectedRoute adminOnly><AdminUsers /></ProtectedRoute>} />
           </Route>
@@ -59,7 +53,6 @@ export default function App() {
           <Route path="/login" element={<Login />} />
           <Route path="/forgot-password" element={<ForgotPassword />} />
           <Route path="/reset-password" element={<ResetPassword />} />
-          <Route path="/status/:token" element={<PublicStatus />} />
           <Route path="/privacy" element={<Privacy />} />
           <Route path="/terms" element={<Terms />} />
           <Route path="/index.html" element={<Navigate to="/" replace />} />

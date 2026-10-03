@@ -16,7 +16,9 @@ import {
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Switch } from "@/components/ui/switch";
 import { useI18n } from "@/i18n/I18nProvider";
+import { useLunarCalendar } from "@/contexts/CustomConfigContext";
 import { isLocalePreference } from "@renewlet/shared/i18n-config";
 import { cn } from "@/lib/utils";
 import { useSettingsFormController } from "../application/use-settings-form-controller";
@@ -39,11 +41,12 @@ import {
   SETTINGS_SECTION_SCROLL_CLASS,
   settingsLayout,
 } from "./settings-layout";
-import { CheckboxSettingRow, LoadingButtonContent } from "./settings-shared-controls";
+import { LoadingButtonContent } from "./settings-shared-controls";
 
 /** 设置页同步层只保留首屏区块、目录和统一保存状态；低频高级区块按滚动/导航 intent 装载。 */
 export function SettingsScreen() {
   const { t, previewLocalePreference } = useI18n();
+  const lunarCalendar = useLunarCalendar();
   const controller = useSettingsFormController();
   const {
     settings,
@@ -52,7 +55,6 @@ export function SettingsScreen() {
     canManageUsers,
     canAccessPocketBaseAdmin,
     updateSetting,
-    monthlyBudgetError,
     hasUnsavedChanges,
     handleSaveChanges,
     handleDiscardChanges,
@@ -192,13 +194,25 @@ export function SettingsScreen() {
                     </Select>
                     <p className="text-xs text-muted-foreground">{t("settings.languageHelp")}</p>
                   </div>
-                  <CheckboxSettingRow
-                    id="showExpired"
-                    checked={settings.showExpired}
-                    onCheckedChange={(checked) => updateSetting("showExpired", checked)}
-                    label={t("settings.showExpired")}
-                    description={t("settings.showExpiredHelp")}
-                  />
+                  <div className="flex flex-col gap-2 rounded-lg border border-border bg-secondary/50 p-4 sm:flex-row sm:items-center sm:justify-between">
+                    <div className="min-w-0">
+                      <Label htmlFor="showLunarCalendar" className="text-base font-medium">
+                        {t("settings.showLunarCalendar")}
+                      </Label>
+                      <p className="mt-1 text-xs leading-5 text-muted-foreground">
+                        {lunarCalendar.supported
+                          ? t("settings.showLunarCalendarHelp")
+                          : t("settings.showLunarCalendarUnsupported")}
+                      </p>
+                    </div>
+                    <Switch
+                      id="showLunarCalendar"
+                      checked={settings.showLunarCalendar}
+                      disabled={!lunarCalendar.supported}
+                      onCheckedChange={(checked) => updateSetting("showLunarCalendar", checked)}
+                      aria-label={t("settings.showLunarCalendar")}
+                    />
+                  </div>
                 </div>
               </section>
 
@@ -258,7 +272,7 @@ export function SettingsScreen() {
                 type="button"
                 className="relative bg-primary text-primary-foreground hover:bg-primary-glow"
                 onClick={handleSaveChanges}
-                disabled={isSavingSettings || Boolean(monthlyBudgetError)}
+                disabled={isSavingSettings}
                 aria-busy={isSavingSettings ? true : undefined}
               >
                 <LoadingButtonContent loading={isSavingSettings} loadingLabel={t("common.saving")}>

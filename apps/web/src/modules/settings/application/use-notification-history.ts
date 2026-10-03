@@ -15,12 +15,8 @@
  * 注意： notification job result 已在 schema 层建成联合类型；展示层不要再用动态 Record 读取任意字段。
  */
 import { useMemo, useState } from "react";
-import { keepPreviousData, useInfiniteQuery, useQuery } from "@tanstack/react-query";
-import {
-  type NotificationHistoryResponse as NotificationHistoryPage,
-  type NotificationHistoryStatusFilter,
-  type NotificationOverviewResponse,
-} from "@/lib/api/schemas/notifications";
+import { keepPreviousData, useInfiniteQuery } from "@tanstack/react-query";
+import { type NotificationHistoryResponse as NotificationHistoryPage, type NotificationHistoryStatusFilter } from "@/lib/api/schemas/notifications";
 import { notificationService } from "@/services/notification-service";
 import { toSettingsReadState, type SettingsReadState } from "./settings-read-state";
 
@@ -36,10 +32,6 @@ const HISTORY_PAGE_SIZE = 20;
 export function useNotificationHistory() {
   const [status, setStatus] = useState<NotificationHistoryStatusFilter>("all");
 
-  const overviewQuery = useQuery({
-    queryKey: ["notification-overview"],
-    queryFn: async ({ signal }) => await notificationService.overview(signal),
-  });
 
   const historyQuery = useInfiniteQuery({
     queryKey: ["notification-history", status],
@@ -70,7 +62,6 @@ export function useNotificationHistory() {
     };
   }, [historyQuery.data?.pages, historyQuery.isPlaceholderData, status]);
 
-  const overview = toSettingsReadState(overviewQuery);
   const history = {
     ...toSettingsReadState(historyQuery),
     data: historyData,
@@ -81,7 +72,6 @@ export function useNotificationHistory() {
   } satisfies SettingsReadState<NotificationHistoryPage>;
 
   return {
-    overview,
     history,
     historyStatus: status,
     setStatus,

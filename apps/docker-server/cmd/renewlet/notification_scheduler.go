@@ -41,17 +41,6 @@ func registerNotificationCron(app core.App) error {
 		}
 		defer notificationCronMu.Unlock()
 
-		result, err := runNotificationCron(app, notificationCronOptions{})
-		if err != nil {
-			slog.Error("notification scheduler failed", "error", err)
-		} else if result.Failed > 0 {
-			slog.Warn("notification scheduler completed with failures",
-				"processed", result.Processed,
-				"sent", result.Sent,
-				"skipped", result.Skipped,
-				"failed", result.Failed,
-			)
-		}
 		if err := runTaskNotificationCron(app, time.Now().UTC()); err != nil {
 			slog.Error("task notification scheduler failed", "error", err)
 		}

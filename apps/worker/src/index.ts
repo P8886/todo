@@ -1,5 +1,4 @@
 import { readTaskSubtaskCompletions, setTaskSubtaskCompleted } from "./task-subtasks";
-import { bulkUpdatePublicVisibility } from "./subscription-public-visibility";
 import { healthPayloadSchema } from "@renewlet/shared/schemas/app";
 import { Hono, type Context } from "hono";
 import {
@@ -31,23 +30,7 @@ import {
   setupStatus,
 } from "./auth";
 import { readAuthSecurity, testAuthSecurityTurnstile, updateAuthSecurity } from "./auth-security";
-import { deleteAsset, listUploadedAssets, readAsset, uploadAsset } from "./assets";
-import {
-  calendarFeedIcs,
-  createCalendarFeed,
-  createSubscriptionCalendarFeed,
-  deleteCalendarFeed,
-  deleteSubscriptionCalendarFeed,
-  downloadSubscriptionCalendarIcs,
-  listSubscriptionCalendarFeeds,
-  readCalendarFeed,
-  readSubscriptionCalendarFeed,
-  rotateCalendarFeed,
-  rotateSubscriptionCalendarFeed,
-} from "./calendar-feed";
-import { readCustomConfig, readSettings, updateCustomConfig, updateSettings } from "./settings";
-import { putExchangeRateSnapshot, readExchangeRateSnapshots } from "./exchange-rate-snapshots";
-import { createSubscription, deleteSubscription, readSubscriptions, renewSubscription, updateSubscription } from "./subscriptions";
+import { readSettings, updateSettings } from "./settings";
 import {
   completeTaskOccurrence,
   createTask,
@@ -59,14 +42,6 @@ import {
   uncompleteTaskOccurrence,
   updateTask,
 } from "./tasks";
-import {
-  readSubscriptionAnalytics,
-  readSubscriptionCalendar,
-  readSubscriptionDetail,
-  readSubscriptionExport,
-  readSubscriptionFacets,
-  readSubscriptionIndex,
-} from "./subscription-collections";
 import { applyImport, previewImport } from "./import-export";
 import {
   createCloudBackup,
@@ -78,43 +53,8 @@ import {
   testCloudBackupConfig,
   updateCloudBackupConfig,
 } from "./cloud-backup";
-import { recognizeSubscriptions, recognizeSubscriptionsStream, testAIRecognitionConnection } from "./ai-recognition";
-import { listAIModels } from "./ai-models";
-import {
-  builtInIconIndexStatus,
-  checkBuiltInIconIndexProvider,
-  refreshBuiltInIconIndexProvider,
-} from "./media-icon-index";
-import { consumeBuiltInIconIndexRefreshQueue } from "./media-icon-index-refresh-queue";
-import { mediaCandidates } from "./search";
-import { notificationHistory, notificationOverview, notificationRun, notificationTest, runScheduledNotifications } from "./notifications";
-import { renewAutoSubscriptionsForAllUsers } from "./subscription-renewal";
+import { notificationHistory, notificationTest } from "./notifications";
 import { runScheduledTaskNotifications } from "./task-notifications";
-import {
-  createPublicStatusPage,
-  deletePublicStatusPage,
-  readPublicStatus,
-  readPublicStatusAsset,
-  readPublicStatusPage,
-  updatePublicStatusPage,
-} from "./public-status";
-import {
-  createApiToken,
-  deleteApiToken,
-  listApiTokens,
-  publicApiDue,
-  publicApiMe,
-  publicApiStatus,
-  publicApiSubscription,
-  publicApiSubscriptions,
-} from "./public-api";
-import {
-  deleteTelegramBotCommands,
-  installTelegramBotCommands,
-  readTelegramBotCommands,
-  telegramWebhook,
-} from "./telegram-bot";
-import { systemRestart, systemUpdate, systemUpdateStatus, systemVersion } from "./system";
 import { errorResponse, methodNotAllowed, requestLocale, requireSameOriginUnsafe, successJson, toResponse, type AppLocale } from "./http";
 import { serverText } from "./server-i18n";
 import type { Env } from "./types";
@@ -162,9 +102,6 @@ app.notFound((context) => {
   return errorResponse(404, serverText(locale, "common.notFound"), "NOT_FOUND");
 });
 
-defineRoute(app, "/calendar/renewals.ics", {
-  GET: (context) => calendarFeedIcs(context.req.raw, context.env),
-});
 
 defineRoute(app, "/api/app/health", {
   GET: () => health(),
@@ -212,22 +149,12 @@ defineRoute(adminRoutes, "/users/:id", {
   PATCH: (context) => adminPatchUser(context.req.raw, context.env, routeParam(context, "id")),
   DELETE: (context) => adminDeleteUser(context.req.raw, context.env, routeParam(context, "id")),
 });
-defineRoute(adminRoutes, "/system/update", { POST: (context) => systemUpdate(context.req.raw, context.env) });
-defineRoute(adminRoutes, "/system/update/status", { GET: (context) => systemUpdateStatus(context.req.raw, context.env) });
-defineRoute(adminRoutes, "/system/restart", { POST: (context) => systemRestart(context.req.raw, context.env) });
 // 访问安全是站点级管理员策略；这里必须和用户 settings 路由分开，避免 secret 进入账号草稿/导出链路。
 defineRoute(adminRoutes, "/auth-security", {
   GET: (context) => readAuthSecurity(context.req.raw, context.env),
   PUT: (context) => updateAuthSecurity(context.req.raw, context.env),
 });
 defineRoute(adminRoutes, "/auth-security/turnstile/test", { POST: (context) => testAuthSecurityTurnstile(context.req.raw, context.env) });
-defineRoute(adminRoutes, "/media/icon-index", { GET: (context) => builtInIconIndexStatus(context.req.raw, context.env) });
-defineRoute(adminRoutes, "/media/icon-index/providers/:provider/check", {
-  POST: (context) => checkBuiltInIconIndexProvider(context.req.raw, context.env, routeParam(context, "provider")),
-});
-defineRoute(adminRoutes, "/media/icon-index/providers/:provider/refresh", {
-  POST: (context) => refreshBuiltInIconIndexProvider(context.req.raw, context.env, routeParam(context, "provider")),
-});
 app.route("/api/app/admin", adminRoutes);
 
 const accountRoutes = newAppRouter();
@@ -235,74 +162,14 @@ defineRoute(accountRoutes, "/password", { PUT: (context) => changePassword(conte
 defineRoute(accountRoutes, "/password-reset/status", { GET: () => passwordResetStatus() });
 app.route("/api/app/account", accountRoutes);
 
-defineRoute(app, "/api/app/system/version", { GET: (context) => systemVersion(context.req.raw, context.env) });
 
 defineRoute(app, "/api/app/settings", {
   GET: (context) => readSettings(context.req.raw, context.env),
   PUT: (context) => updateSettings(context.req.raw, context.env),
 });
 
-defineRoute(app, "/api/app/custom-config", {
-  GET: (context) => readCustomConfig(context.req.raw, context.env),
-  PUT: (context) => updateCustomConfig(context.req.raw, context.env),
-});
 
-defineRoute(app, "/api/app/exchange-rate-snapshots", {
-  GET: (context) => readExchangeRateSnapshots(context.req.raw, context.env),
-});
-defineRoute(app, "/api/app/exchange-rate-snapshots/:month", {
-  PUT: (context) => putExchangeRateSnapshot(context.req.raw, context.env, routeParam(context, "month")),
-});
 
-const apiTokenRoutes = newAppRouter();
-defineRoute(apiTokenRoutes, "/", {
-  GET: (context) => listApiTokens(context.req.raw, context.env),
-  POST: (context) => createApiToken(context.req.raw, context.env),
-});
-defineRoute(apiTokenRoutes, "/:id", {
-  DELETE: (context) => deleteApiToken(context.req.raw, context.env, routeParam(context, "id")),
-});
-app.route("/api/app/api-tokens", apiTokenRoutes);
-
-defineRoute(app, "/api/app/telegram-bot/commands", {
-  GET: (context) => readTelegramBotCommands(context.req.raw, context.env),
-  POST: (context) => installTelegramBotCommands(context.req.raw, context.env),
-  DELETE: (context) => deleteTelegramBotCommands(context.req.raw, context.env),
-});
-
-const subscriptionRoutes = newAppRouter();
-defineRoute(subscriptionRoutes, "/", {
-  GET: (context) => readSubscriptions(context.req.raw, context.env),
-  POST: (context) => createSubscription(context.req.raw, context.env),
-});
-defineRoute(subscriptionRoutes, "/bulk-public-visibility", { POST: (context) => bulkUpdatePublicVisibility(context.req.raw, context.env) });
-// 集合静态路由先于 /:id 注册，避免 Hono 把 index/analytics/calendar-feeds/facets/export 当作订阅 ID。
-defineRoute(subscriptionRoutes, "/index", { GET: (context) => readSubscriptionIndex(context.req.raw, context.env) });
-defineRoute(subscriptionRoutes, "/analytics", { GET: (context) => readSubscriptionAnalytics(context.req.raw, context.env) });
-defineRoute(subscriptionRoutes, "/calendar", { GET: (context) => readSubscriptionCalendar(context.req.raw, context.env) });
-defineRoute(subscriptionRoutes, "/calendar-feeds", { GET: (context) => listSubscriptionCalendarFeeds(context.req.raw, context.env) });
-defineRoute(subscriptionRoutes, "/facets", { GET: (context) => readSubscriptionFacets(context.req.raw, context.env) });
-defineRoute(subscriptionRoutes, "/export", { GET: (context) => readSubscriptionExport(context.req.raw, context.env) });
-defineRoute(subscriptionRoutes, "/:id/calendar-feed", {
-  GET: (context) => readSubscriptionCalendarFeed(context.req.raw, context.env, routeParam(context, "id")),
-  POST: (context) => createSubscriptionCalendarFeed(context.req.raw, context.env, routeParam(context, "id")),
-  DELETE: (context) => deleteSubscriptionCalendarFeed(context.req.raw, context.env, routeParam(context, "id")),
-});
-defineRoute(subscriptionRoutes, "/:id/calendar-feed/rotate", {
-  POST: (context) => rotateSubscriptionCalendarFeed(context.req.raw, context.env, routeParam(context, "id")),
-});
-defineRoute(subscriptionRoutes, "/:id/calendar.ics", {
-  GET: (context) => downloadSubscriptionCalendarIcs(context.req.raw, context.env, routeParam(context, "id")),
-});
-defineRoute(subscriptionRoutes, "/:id/renew", {
-  POST: (context) => renewSubscription(context.req.raw, context.env, routeParam(context, "id")),
-});
-defineRoute(subscriptionRoutes, "/:id", {
-  GET: (context) => readSubscriptionDetail(context.req.raw, context.env, routeParam(context, "id")),
-  PATCH: (context) => updateSubscription(context.req.raw, context.env, routeParam(context, "id")),
-  DELETE: (context) => deleteSubscription(context.req.raw, context.env, routeParam(context, "id")),
-});
-app.route("/api/app/subscriptions", subscriptionRoutes);
 
 const taskRoutes = newAppRouter();
 defineRoute(taskRoutes, "/subtask-completions", { GET: (context) => readTaskSubtaskCompletions(context.req.raw, context.env) });
@@ -356,58 +223,12 @@ defineRoute(app, "/api/app/cloud-backups/:id", {
   DELETE: (context) => deleteCloudBackup(context.req.raw, context.env, routeParam(context, "id")),
 });
 
-defineRoute(app, "/api/app/ai/subscriptions/recognize/stream", { POST: (context) => recognizeSubscriptionsStream(context.req.raw, context.env) });
-defineRoute(app, "/api/app/ai/subscriptions/recognize", { POST: (context) => recognizeSubscriptions(context.req.raw, context.env) });
-defineRoute(app, "/api/app/ai/subscriptions/test", { POST: (context) => testAIRecognitionConnection(context.req.raw, context.env) });
-defineRoute(app, "/api/app/ai/models/list", { POST: (context) => listAIModels(context.req.raw, context.env) });
 
-const assetRoutes = newAppRouter();
-defineRoute(assetRoutes, "/", {
-  GET: (context) => listUploadedAssets(context.req.raw, context.env),
-  POST: (context) => uploadAsset(context.req.raw, context.env),
-});
-defineRoute(assetRoutes, "/:id", {
-  GET: (context) => readAsset(context.req.raw, context.env, routeParam(context, "id")),
-  DELETE: (context) => deleteAsset(context.req.raw, context.env, routeParam(context, "id")),
-});
-app.route("/api/app/assets", assetRoutes);
 
-defineRoute(app, "/api/app/calendar-feed", {
-  GET: (context) => readCalendarFeed(context.req.raw, context.env),
-  POST: (context) => createCalendarFeed(context.req.raw, context.env),
-  DELETE: (context) => deleteCalendarFeed(context.req.raw, context.env),
-});
-defineRoute(app, "/api/app/calendar-feed/rotate", {
-  POST: (context) => rotateCalendarFeed(context.req.raw, context.env),
-});
-defineRoute(app, "/api/app/public-status-page", {
-  GET: (context) => readPublicStatusPage(context.req.raw, context.env),
-  POST: (context) => createPublicStatusPage(context.req.raw, context.env),
-  PATCH: (context) => updatePublicStatusPage(context.req.raw, context.env),
-  DELETE: (context) => deletePublicStatusPage(context.req.raw, context.env),
-});
 
 defineRoute(app, "/api/app/notifications/history", { GET: (context) => notificationHistory(context.req.raw, context.env) });
-defineRoute(app, "/api/app/notifications/overview", { GET: (context) => notificationOverview(context.req.raw, context.env) });
 defineRoute(app, "/api/app/notifications/test", { POST: (context) => notificationTest(context.req.raw, context.env) });
-defineRoute(app, "/api/app/notifications/run", { POST: (context) => notificationRun(context.req.raw, context.env) });
-defineRoute(app, "/api/app/media/candidates", { POST: (context) => mediaCandidates(context.req.raw, context.env) });
 
-const publicRoutes = newAppRouter();
-defineRoute(publicRoutes, "/v1/me", { GET: (context) => publicApiMe(context.req.raw, context.env) });
-defineRoute(publicRoutes, "/v1/subscriptions", { GET: (context) => publicApiSubscriptions(context.req.raw, context.env) });
-defineRoute(publicRoutes, "/v1/subscriptions/:id", { GET: (context) => publicApiSubscription(context.req.raw, context.env, routeParam(context, "id")) });
-defineRoute(publicRoutes, "/v1/status", { GET: (context) => publicApiStatus(context.req.raw, context.env) });
-defineRoute(publicRoutes, "/v1/due", { GET: (context) => publicApiDue(context.req.raw, context.env) });
-defineRoute(publicRoutes, "/status/:token", { GET: (context) => readPublicStatus(context.req.raw, context.env, routeParam(context, "token")) });
-defineRoute(publicRoutes, "/status/:token/assets/:assetId", {
-  GET: (context) => readPublicStatusAsset(context.req.raw, context.env, routeParam(context, "token"), routeParam(context, "assetId")),
-});
-app.route("/api/public", publicRoutes);
-
-defineRoute(app, "/api/telegram/webhook/:bindingId", {
-  POST: (context) => telegramWebhook(context.req.raw, context.env, routeParam(context, "bindingId")),
-});
 
 function newAppRouter(): AppRouter {
   return new Hono<AppBindings>({ strict: false });
@@ -459,8 +280,6 @@ function normalizeRuntimeRoutePath(path: string): string {
 
 async function runScheduledTasks(env: Env): Promise<void> {
   // Cron 阶段必须串行：自动续订先修正日期，通知再取内容，云备份最后跑慢远端存储。
-  await runScheduledPhase("auto_renew_subscriptions", () => renewAutoSubscriptionsForAllUsers(env));
-  await runScheduledPhase("notifications", () => runScheduledNotifications(env));
   await runScheduledPhase("task_notifications", () => runScheduledTaskNotifications(env));
   await runScheduledPhase("cloud_backups", () => runDueCloudBackups(env));
 }
@@ -537,15 +356,6 @@ const worker: ExportedHandler<Env> = {
     await runScheduledTasks(env);
   },
 
-  async queue(batch, env) {
-    if (maintenanceModeEnabled(env)) {
-      // consumer 解绑存在传播竞态；已送达 maintenance version 的 batch 延迟重试，不能确认或进入 DLQ。
-      batch.retryAll({ delaySeconds: 900 });
-      return;
-    }
-    // Queue consumer 只处理后台图标索引切换；HTTP refresh 已在 D1 job 中暴露 queued/running/failed 状态。
-    await consumeBuiltInIconIndexRefreshQueue(batch, env);
-  },
 };
 
 export default worker;

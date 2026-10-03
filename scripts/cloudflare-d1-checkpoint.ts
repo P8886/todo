@@ -1,5 +1,5 @@
 import { spawn } from "node:child_process";
-import { appendFileSync } from "node:fs";
+import { appendFileSync, existsSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -123,8 +123,9 @@ export function writeDeploymentRecoveryHint(
 }
 
 async function runPnpm(args: readonly string[]): Promise<CommandResult> {
+  const invocation = pnpmInvocation();
   return await new Promise((resolvePromise, reject) => {
-    const child = spawn("pnpm", [...args], {
+    const child = spawn(invocation.command, [...invocation.args, ...args], {
       cwd: repoRoot,
       env: process.env,
       stdio: ["ignore", "pipe", "pipe"],
@@ -138,6 +139,17 @@ async function runPnpm(args: readonly string[]): Promise<CommandResult> {
     child.on("error", () => reject(new Error("Unable to start Wrangler Time Travel checkpoint")));
     child.on("close", (status: number | null) => resolvePromise({ status, stdout, stderr }));
   });
+}
+
+function pnpmInvocation(): { command: string; args: string[] } {
+  if (process.platform !== "win32") return { command: "pnpm", args: [] };
+  const packageManager = process.env["npm_execpath"];
+  if (packageManager && /\.(?:c|m)?js$/i.test(packageManager)) {
+    return { command: process.env["npm_node_execpath"] ?? process.execPath, args: [packageManager] };
+  }
+  const bundledPackageManager = resolve(dirname(process.execPath), "..", "node_modules", "pnpm", "bin", "pnpm.mjs");
+  if (!existsSync(bundledPackageManager)) throw new Error("Unable to locate pnpm's JavaScript CLI from this Windows process");
+  return { command: process.execPath, args: [bundledPackageManager] };
 }
 
 export async function captureBookmark(

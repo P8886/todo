@@ -52,9 +52,8 @@ ARG VERSION=0.0.0-dev
 ARG COMMIT=dev
 ARG BUILD_TIME=dev
 
-LABEL org.opencontainers.image.title="Renewlet" \
-  org.opencontainers.image.description="Self-hosted subscription ledger and renewal reminders" \
-  org.opencontainers.image.source="https://github.com/zhiyingzzhou/renewlet" \
+LABEL org.opencontainers.image.title="Todo" \
+  org.opencontainers.image.description="Self-hosted tasks and reminders" \
   org.opencontainers.image.version="${VERSION}" \
   org.opencontainers.image.revision="${COMMIT}" \
   org.opencontainers.image.created="${BUILD_TIME}" \
@@ -62,7 +61,7 @@ LABEL org.opencontainers.image.title="Renewlet" \
 
 # GOMEMLIMIT 给小内存 VPS 留余量；自更新变量固定真实二进制和备份目录，不能指向 /renewlet symlink。
 ENV GOMEMLIMIT=128MiB \
-  RENEWLET_SELF_UPDATE_ENABLED=true \
+  RENEWLET_SELF_UPDATE_ENABLED=false \
   RENEWLET_SELF_UPDATE_BINARY=/opt/renewlet/current/renewlet \
   RENEWLET_SELF_UPDATE_BACKUP_DIR=/opt/renewlet/backups
 

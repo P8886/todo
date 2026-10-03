@@ -596,7 +596,7 @@ msgstr "Subscriptions"
 #. js-lingui-explicit-id
 #: src/i18n/descriptors/common.ts:5
 msgid "app.tagline"
-msgstr "Subscription manager"
+msgstr "Tasks and reminders"
 
 #. js-lingui-explicit-id
 #: src/i18n/descriptors/common.ts:55

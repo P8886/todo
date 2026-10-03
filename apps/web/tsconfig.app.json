@@ -10,7 +10,6 @@
   },
   "files": [
     "src/main.tsx",
-    "src/modules/import-export/domain/wallos-import-worker.ts",
     "src/i18n/catalogs.d.ts"
   ]
 }

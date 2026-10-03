@@ -1,11 +1,23 @@
 #!/usr/bin/env node
 import { spawnSync, type SpawnSyncReturns } from "node:child_process";
+import { existsSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { isJsonObject, readWranglerConfig } from "./cloudflare-wrangler-config";
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const configPath = resolve(repoRoot, process.env["CI_WRANGLER_CONFIG"] || "wrangler.jsonc");
+
+function pnpmInvocation(): { command: string; args: string[] } {
+  if (process.platform !== "win32") return { command: "pnpm", args: [] };
+  const packageManager = process.env["npm_execpath"];
+  if (packageManager && /\.(?:c|m)?js$/i.test(packageManager)) {
+    return { command: process.env["npm_node_execpath"] ?? process.execPath, args: [packageManager] };
+  }
+  const bundledPackageManager = resolve(dirname(process.execPath), "..", "node_modules", "pnpm", "bin", "pnpm.mjs");
+  if (!existsSync(bundledPackageManager)) throw new Error("Unable to locate pnpm's JavaScript CLI from this Windows process");
+  return { command: process.execPath, args: [bundledPackageManager] };
+}
 
 function readQueueNames(): string[] {
   const config = readWranglerConfig(configPath);
@@ -32,7 +44,8 @@ function commandOutput(result: SpawnSyncReturns<string>): string {
 }
 
 function runWranglerQueueCommand(command: string, name: string): SpawnSyncReturns<string> {
-  return spawnSync("pnpm", ["exec", "wrangler", "queues", command, name, "--config", configPath], {
+  const invocation = pnpmInvocation();
+  return spawnSync(invocation.command, [...invocation.args, "exec", "wrangler", "queues", command, name, "--config", configPath], {
     cwd: repoRoot,
     encoding: "utf8",
     env: process.env,

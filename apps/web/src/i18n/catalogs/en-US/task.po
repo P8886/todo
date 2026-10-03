@@ -458,3 +458,71 @@ msgstr "Add date"
 #: src/i18n/descriptors/task.ts:41
 msgid "tasks.removeYearDate"
 msgstr "Remove {date}"
+
+#. js-lingui-explicit-id
+msgid "taskData.title"
+msgstr "Import and export"
+
+#. js-lingui-explicit-id
+msgid "taskData.includeSecrets"
+msgstr "Include notification credentials in export"
+
+#. js-lingui-explicit-id
+msgid "taskData.export"
+msgstr "Export task backup"
+
+#. js-lingui-explicit-id
+msgid "taskData.file"
+msgstr "Import a Todo or Renewlet JSON / ZIP backup"
+
+#. js-lingui-explicit-id
+msgid "taskData.skip"
+msgstr "Skip existing tasks"
+
+#. js-lingui-explicit-id
+msgid "taskData.replace"
+msgstr "Replace existing tasks"
+
+#. js-lingui-explicit-id
+msgid "taskData.preview"
+msgstr "Preview restore"
+
+#. js-lingui-explicit-id
+msgid "taskData.restore"
+msgstr "Confirm restore"
+
+#. js-lingui-explicit-id
+msgid "taskData.restored"
+msgstr "Task backup restored"
+
+#. js-lingui-explicit-id
+msgid "taskData.summary"
+msgstr "{tasks} tasks, {completions} completions and {subtaskCompletions} subtask completions. Tasks outside the backup are retained."
+
+#. js-lingui-explicit-id
+msgid "taskData.includesSettings"
+msgstr "Includes settings."
+
+#. js-lingui-explicit-id
+msgid "taskData.readFailed"
+msgstr "Could not read the backup"
+
+#. js-lingui-explicit-id
+msgid "taskData.previewFailed"
+msgstr "Could not preview the restore"
+
+#. js-lingui-explicit-id
+msgid "taskData.restoreFailed"
+msgstr "Could not restore the backup"
+
+#. js-lingui-explicit-id
+msgid "taskData.exportFailed"
+msgstr "Could not export the backup"
+
+#. js-lingui-explicit-id
+msgid "taskData.tooLarge"
+msgstr "The backup exceeds the size limit"
+
+#. js-lingui-explicit-id
+msgid "taskData.missingData"
+msgstr "The backup is missing data.json"

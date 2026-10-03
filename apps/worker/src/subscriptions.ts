@@ -17,6 +17,7 @@ import { listSubscriptionsForQuery, parsePrivateSubscriptionCursor, privateSubsc
 import { subscriptionCollectionQueryInput } from "./subscription-query";
 import { advanceSubscriptionRenewal, dateOnlyInZone } from "./subscription-renewal";
 import type { SubscriptionRenewalResult } from "@renewlet/shared/subscription-renewal";
+import { writePublicVisibility } from "./subscription-public-visibility";
 import { subscriptionDerivedMutationPlan } from "./subscription-derived-state";
 import { HttpError, ok, readJson, requestLocale, successJson } from "./http";
 import { serverText } from "./server-i18n";
@@ -63,12 +64,12 @@ export async function createSubscription(request: Request, env: Env): Promise<Re
   const row = toSubscriptionRow(newId("sub"), auth.user.id, body, timestamp, timestamp, { settings });
   const factStatement = env.DB.prepare(`
     INSERT INTO subscriptions (
-      id, user_id, name, logo, price, currency, billing_cycle, custom_days, custom_cycle_unit, one_time_term_count, one_time_term_unit,
+      calendar_hidden, id, user_id, name, logo, price, currency, billing_cycle, custom_days, custom_cycle_unit, one_time_term_count, one_time_term_unit,
       category, status, pinned, public_hidden, payment_method,
       start_date, next_billing_date, auto_renew, auto_calculate_next_billing_date, trial_end_date, website, notes, tags_json,
       reminder_days, repeat_reminder_enabled, repeat_reminder_interval, repeat_reminder_window, cost_sharing_json,
       cost_sharing_collection_reminder_enabled, cost_sharing_next_collection_reminder_date, extra_json, created_at, updated_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `).bind(...subscriptionRowValues(row));
   const derived = subscriptionDerivedMutationPlan(env, { before: null, after: row, kind: "create" }, settings);
   await env.DB.batch([...derived.beforeFact, factStatement, ...derived.afterFact]);
@@ -82,6 +83,12 @@ export async function updateSubscription(request: Request, env: Env, id: string)
   const existing = await getSubscription(env, auth.user.id, id);
   if (!existing) throw new HttpError(404, serverText(locale, "subscription.notFound"));
   const patch = await readJson(request, subscriptionUpdateBodySchema, locale);
+  if (Object.keys(patch).length === 1 && patch.publicHidden !== undefined) {
+    await writePublicVisibility(env, auth.user.id, existing.public_hidden === boolToInt(patch.publicHidden) ? [] : [existing], patch.publicHidden, locale);
+    const current = await getSubscription(env, auth.user.id, id);
+    if (!current) throw new HttpError(404, serverText(locale, "subscription.notFound"));
+    return successJson(subscriptionPayloadSchema.parse({ subscription: toApiSubscription(current) }));
+  }
   const timestamp = nowIso();
   const settings = await getSettings(env, auth.user.id);
   // Worker 没有 PocketBase hook 可二次归一；切换计费类型时先清理互斥字段，再合并 patch 走同一套 create schema。
@@ -91,7 +98,7 @@ export async function updateSubscription(request: Request, env: Env, id: string)
     UPDATE subscriptions SET
       name = ?, logo = ?, price = ?, currency = ?, billing_cycle = ?, custom_days = ?, custom_cycle_unit = ?,
       one_time_term_count = ?, one_time_term_unit = ?, category = ?, status = ?,
-      pinned = ?, public_hidden = ?, payment_method = ?, start_date = ?, next_billing_date = ?, auto_renew = ?, auto_calculate_next_billing_date = ?,
+      pinned = ?, public_hidden = ?, calendar_hidden = ?, payment_method = ?, start_date = ?, next_billing_date = ?, auto_renew = ?, auto_calculate_next_billing_date = ?,
       trial_end_date = ?, website = ?, notes = ?, tags_json = ?, reminder_days = ?, repeat_reminder_enabled = ?,
       repeat_reminder_interval = ?, repeat_reminder_window = ?, cost_sharing_json = ?,
       cost_sharing_collection_reminder_enabled = ?, cost_sharing_next_collection_reminder_date = ?, extra_json = ?, updated_at = ?
@@ -110,6 +117,7 @@ export async function updateSubscription(request: Request, env: Env, id: string)
     merged.status,
     merged.pinned,
     merged.public_hidden,
+    merged.calendar_hidden,
     merged.payment_method,
     merged.start_date,
     merged.next_billing_date,
@@ -282,6 +290,7 @@ function toBody(row: SubscriptionRow): SubscriptionBody {
     status: row.status as SubscriptionBody["status"],
     pinned: row.pinned === 1,
     publicHidden: row.public_hidden === 1,
+    showInCalendar: row.calendar_hidden !== 1,
     paymentMethod: row.payment_method,
     startDate: row.start_date,
     nextBillingDate: row.next_billing_date,
@@ -331,6 +340,7 @@ export function toSubscriptionRow(
     pinned: boolToInt(body.pinned),
     // publicHidden=false 是公开页启用后的默认展示语义；隐藏必须由用户逐条显式选择。
     public_hidden: boolToInt(body.publicHidden),
+    calendar_hidden: boolToInt(body.showInCalendar === false),
     payment_method: body.paymentMethod ?? null,
     start_date: body.startDate,
     next_billing_date: body.nextBillingDate,

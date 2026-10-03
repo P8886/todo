@@ -150,6 +150,7 @@ export function subscriptionRow(
     created_at: `2026-05-29T00:00:0${id.endsWith("active") ? 1 : 2}.000Z`,
     updated_at: "2026-05-29T00:00:00.000Z",
     ...overrides,
+    calendar_hidden: overrides.calendar_hidden ?? 0,
   };
 }
 

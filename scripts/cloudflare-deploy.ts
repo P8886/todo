@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { readFileSync, readdirSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
@@ -193,7 +193,15 @@ function commandFailure(command: string, result: CommandResult): Error {
 }
 
 async function runPnpm(args: readonly string[], environment: NodeJS.ProcessEnv = process.env): Promise<CommandResult> {
-  return await runCommand("pnpm", args, environment);
+  if (process.platform !== "win32") return await runCommand("pnpm", args, environment);
+  const packageManager = environment["npm_execpath"];
+  if (packageManager && /\.(?:c|m)?js$/i.test(packageManager)) {
+    const nodeExecutable = environment["npm_node_execpath"] ?? process.execPath;
+    return await runCommand(nodeExecutable, [packageManager, ...args], environment);
+  }
+  const bundledPackageManager = resolve(dirname(process.execPath), "..", "node_modules", "pnpm", "bin", "pnpm.mjs");
+  if (!existsSync(bundledPackageManager)) throw new Error("Unable to locate pnpm's JavaScript CLI from this Windows process");
+  return await runCommand(process.execPath, [bundledPackageManager, ...args], environment);
 }
 
 async function requirePnpm(args: readonly string[], environment: NodeJS.ProcessEnv = process.env): Promise<CommandResult> {
@@ -363,7 +371,7 @@ function createOperations(options: DeployOptions): DeploymentOperations {
     const result = await runPnpm(["exec", "wrangler", "deployments", "status", "--json", "--config", options.configPath]);
     if (result.status !== 0) {
       const output = `${result.stderr}\n${result.stdout}`;
-      if (/has no deployments|script[_ -]?not[_ -]?found|worker.+not found/i.test(output)) return undefined;
+      if (/has no deployments|script[_ -]?not[_ -]?found|worker.+not found|worker does not exist on your account/i.test(output)) return undefined;
       throw commandFailure("wrangler deployments status", result);
     }
     return parseActiveDeployment(parseJson(result.stdout, "Wrangler deployment status"));

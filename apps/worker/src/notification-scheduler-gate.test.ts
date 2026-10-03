@@ -172,7 +172,7 @@ describe("Cloudflare notification scheduler gate", () => {
           updated_at: "2026-01-09T08:00:00Z",
         };
       }
-      if (method === "all" && sql.includes("SELECT id, user_id") && sql.includes("FROM subscriptions WHERE user_id = ?")) {
+      if (method === "all" && sql.includes("FROM subscriptions WHERE user_id = ?")) {
         mirrorRefreshCount += 1;
         return d1All([]);
       }

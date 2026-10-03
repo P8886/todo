@@ -83,7 +83,7 @@ const coreChunkGroups = [
 
 export default defineConfig(async ({ command, mode }) => {
   const env = loadEnv(mode, repoRoot, "");
-  const devProxyTarget = process.env["VITE_DEV_PROXY_TARGET"] ?? env["VITE_DEV_PROXY_TARGET"] ?? "http://127.0.0.1:3000";
+  const devProxyTarget = process.env["VITE_DEV_PROXY_TARGET"] ?? env["VITE_DEV_PROXY_TARGET"] ?? "http://127.0.0.1:3010";
   const renewletRuntime = process.env["VITE_RENEWLET_RUNTIME"] ?? env["VITE_RENEWLET_RUNTIME"];
   const clientBuildVersion = resolveClientBuildVersion(repoRoot, { ...env, ...process.env });
   const shouldInjectCustomHeadHTML = command === "serve" || renewletRuntime === "cloudflare";
@@ -135,7 +135,6 @@ export default defineConfig(async ({ command, mode }) => {
       },
       proxy: {
         "/api": devProxyOptions(devProxyTarget),
-        "/calendar/renewals.ics": devProxyOptions(devProxyTarget),
         "/_": devProxyOptions(devProxyTarget),
       },
       allowedHosts: ["sh.cfhd.de"],

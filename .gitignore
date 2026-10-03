@@ -42,3 +42,6 @@ wrangler.maintenance.generated.jsonc
 *.njsproj
 *.sln
 *.sw?
+
+# Local Todo smoke verification database
+.todo-smoke-data/

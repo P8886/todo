@@ -1,6 +1,24 @@
 import { msg } from "@lingui/core/macro";
 
 export const messages = [
+  msg({ id: "taskData.title", message: "导入与导出" }),
+  msg({ id: "taskData.includeSecrets", message: "导出包含通知凭据" }),
+  msg({ id: "taskData.export", message: "导出待办备份" }),
+  msg({ id: "taskData.file", message: "导入 Todo 或 Renewlet 的 JSON / ZIP 备份" }),
+  msg({ id: "taskData.skip", message: "跳过已有待办" }),
+  msg({ id: "taskData.replace", message: "替换已有待办" }),
+  msg({ id: "taskData.preview", message: "预览恢复" }),
+  msg({ id: "taskData.restore", message: "确认恢复" }),
+  msg({ id: "taskData.restored", message: "待办备份已恢复" }),
+  msg({ id: "taskData.summary", message: "待办 {tasks} 条，完成记录 {completions} 条，子任务完成记录 {subtaskCompletions} 条。备份外的待办保留。" }),
+  msg({ id: "taskData.includesSettings", message: "包含设置。" }),
+  msg({ id: "taskData.readFailed", message: "读取备份失败" }),
+  msg({ id: "taskData.previewFailed", message: "预览失败" }),
+  msg({ id: "taskData.restoreFailed", message: "恢复失败" }),
+  msg({ id: "taskData.exportFailed", message: "导出失败" }),
+  msg({ id: "taskData.tooLarge", message: "备份文件超过大小限制" }),
+  msg({ id: "taskData.missingData", message: "备份缺少 data.json" }),
+
   msg({ id: "tasks.backupRestored", message: "待办及完成记录已按所选冲突规则恢复。" }),
   msg({ id: "tasks.pageTitle", message: "待办列表" }),
   msg({ id: "tasks.pageDescription", message: "按本地日期管理任务，并在完成前按设置持续提醒。" }),

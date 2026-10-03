@@ -52,7 +52,7 @@ export async function readSubscriptionCalendar(request: Request, env: Env): Prom
     nextBillingTo: range.to,
   });
   return successJson(subscriptionsCalendarPayloadSchema.parse({
-    subscriptions: page.rows.map(toApiSubscriptionCollectionItem),
+    subscriptions: page.rows.filter((row) => row.calendar_hidden !== 1).map(toApiSubscriptionCollectionItem),
   }));
 }
 
@@ -71,8 +71,10 @@ export async function readSubscriptionExport(request: Request, env: Env): Promis
 
 export async function readSubscriptionFacets(request: Request, env: Env): Promise<Response> {
   const auth = await requireAuth(request, env);
+  const settings = await getSettings(env, auth.user.id);
+  const today = dateOnlyInZone(new Date(), settings.timezone);
   return successJson(subscriptionFacetsPayloadSchema.parse(
-    await readSubscriptionFacetsForUser(env, auth.user.id),
+    await readSubscriptionFacetsForUser(env, auth.user.id, today),
   ));
 }
 

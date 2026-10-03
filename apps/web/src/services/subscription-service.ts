@@ -46,6 +46,7 @@ type SubscriptionCollectionBaseForService = Pick<
   | "autoCalculateNextBillingDate"
   | "pinned"
   | "publicHidden"
+  | "showInCalendar"
   | "trialEndDate"
   | "reminderDays"
   | "costSharing"
@@ -119,6 +120,7 @@ function fromApiSubscriptionCollectionBase(
       : parsedRow.autoCalculateNextBillingDate,
     pinned: parsedRow.pinned,
     publicHidden: parsedRow.publicHidden,
+    showInCalendar: parsedRow.showInCalendar !== false,
     trialEndDate: parsedRow.trialEndDate ? assertDateOnly(parsedRow.trialEndDate) : undefined,
     reminderDays: parsedRow.reminderDays,
     costSharing: parsedRow.costSharing,
@@ -214,6 +216,7 @@ function toSubscriptionFormPayload(submission: SubscriptionFormSubmission) {
     autoRenew: submission.billingCycle === "one-time" ? false : submission.autoRenew,
     autoCalculateNextBillingDate: submission.autoCalculateNextBillingDate,
     publicHidden: submission.publicHidden,
+    showInCalendar: submission.showInCalendar !== false,
     website: submission.website ?? null,
     notes: submission.notes ?? null,
     tags: submission.tags,
@@ -302,7 +305,7 @@ export const subscriptionService = {
 
   async facets(signal?: AbortSignal): Promise<SubscriptionFacets> {
     if (!getCurrentUserId()) {
-      return { total: 0, categoryCounts: {}, tags: [], visibleCount: 0, hiddenCount: 0 };
+      return { total: 0, categoryCounts: {}, tags: [], visibleCount: 0, hiddenCount: 0, expiredCount: 0, lifetimeCount: 0 };
     }
     return await apiFetch("/api/app/subscriptions/facets", subscriptionFacetsResponseSchema, signalInit(signal));
   },

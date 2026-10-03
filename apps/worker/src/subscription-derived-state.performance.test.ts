@@ -284,6 +284,7 @@ function toSubscriptionRow(
     extra_json: "{}",
     created_at: record.createdAt,
     updated_at: record.updatedAt,
+    calendar_hidden: 0,
   };
 }
 

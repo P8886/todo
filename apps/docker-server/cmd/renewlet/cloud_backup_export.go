@@ -145,28 +145,8 @@ func (collector *cloudBackupExportAssetCollector) resolve(assetID string, origin
 }
 
 func buildCloudBackupExportBundle(app core.App, user *core.Record, exportedAt time.Time) (cloudBackupExportBundle, error) {
-	rows, err := listOwnedSubscriptionRecords(app, user.Id)
-	if err != nil {
-		return cloudBackupExportBundle{}, err
-	}
 	assetCollector := newCloudBackupExportAssetCollector(app, user.Id)
-	subscriptions := make([]interface{}, 0, len(rows))
-	for _, row := range rows {
-		subscription, err := subscriptionDetailResponseMap(subscriptionAPIFromRecord(row))
-		if err != nil {
-			return cloudBackupExportBundle{}, err
-		}
-		if logo, ok := subscription["logo"].(string); ok {
-			if assetID := privateAssetIDFromPath(logo); assetID != "" {
-				if assetPath, ok := assetCollector.resolve(assetID, logo, "subscription.logo", row.Id); ok {
-					subscription["logo"] = assetPath
-				} else {
-					delete(subscription, "logo")
-				}
-			}
-		}
-		subscriptions = append(subscriptions, subscription)
-	}
+	subscriptions := []interface{}{}
 	data := map[string]interface{}{
 		"subscriptions": subscriptions,
 	}
@@ -180,16 +160,6 @@ func buildCloudBackupExportBundle(app core.App, user *core.Record, exportedAt ti
 		return cloudBackupExportBundle{}, err
 	} else if ok {
 		data["settings"] = settings
-	}
-	if config, ok, err := cloudBackupExportCustomConfig(app, user, assetCollector); err != nil {
-		return cloudBackupExportBundle{}, err
-	} else if ok {
-		data["customConfig"] = config
-	}
-	if snapshots, ok, err := cloudBackupExportExchangeRateSnapshots(app, user); err != nil {
-		return cloudBackupExportBundle{}, err
-	} else if ok {
-		data["exchangeRateSnapshots"] = snapshots
 	}
 	if len(assetCollector.assets) > 0 {
 		exportAssets := make([]interface{}, 0, len(assetCollector.assets))

@@ -55,16 +55,6 @@ func registerRoutes(app core.App, router *router.Router[*core.RequestEvent]) []a
 			SetupEnabled:  demoModePolicy.SetupEnabled(),
 		})
 	})
-	api.GET("/api/public/status/{token}", func(e *core.RequestEvent) error { return handlePublicStatusRead(app, e) })
-	api.GET("/api/public/status/{token}/assets/{assetId}", func(e *core.RequestEvent) error { return handlePublicStatusAssetRead(app, e) })
-	api.GET("/api/public/v1/me", func(e *core.RequestEvent) error { return handlePublicAPIMe(app, e) })
-	api.GET("/api/public/v1/subscriptions", func(e *core.RequestEvent) error { return handlePublicAPISubscriptionsList(app, e) })
-	api.GET("/api/public/v1/subscriptions/{id}", func(e *core.RequestEvent) error { return handlePublicAPISubscriptionDetail(app, e) })
-	api.GET("/api/public/v1/status", func(e *core.RequestEvent) error { return handlePublicAPIStatus(app, e) })
-	api.GET("/api/public/v1/due", func(e *core.RequestEvent) error { return handlePublicAPIDue(app, e) })
-	api.POST("/api/telegram/webhook/{bindingId}", func(e *core.RequestEvent) error { return handleTelegramWebhook(app, e) })
-	api.GET("/calendar/renewals.ics", func(e *core.RequestEvent) error { return handleCalendarFeedICS(app, e) })
-	api.GET("/api/cron/notifications", func(e *core.RequestEvent) error { return handleNotificationCron(app, e) })
 	api.POST("/api/app/setup", func(e *core.RequestEvent) error {
 		locale := requestLocale(e.Request)
 		if !demoModePolicy.SetupEnabled() {
@@ -233,57 +223,8 @@ func registerRoutes(app core.App, router *router.Router[*core.RequestEvent]) []a
 		return apiEmptySuccessJSON(e, http.StatusOK)
 	})
 	// route 只接受任务并暴露内存快照；后台执行不得重新绑定请求 context，也不能把长下载塞回 HTTP 响应周期。
-	admin.POST("/system/update", func(e *core.RequestEvent) error {
-		locale := requestLocale(e.Request)
-		if _, err := decodeStrictJSON[systemUpdateRequest](e.Request, locale); err != nil {
-			return e.BadRequestError(validationErrorMessage(locale, "common.invalidRequestBody", err), err)
-		}
-		operation, err := defaultSystemUpdateService.StartUpdate(locale)
-		if err != nil {
-			switch {
-			case errors.Is(err, errSystemUpdateUnsupported):
-				return e.BadRequestError(err.Error(), nil)
-			default:
-				return apiErrorJSON(e, http.StatusInternalServerError, "SYSTEM_UPDATE_FAILED", serverText(locale, "system.updateFailed"), nil)
-			}
-		}
-		e.Response.Header().Set("Location", "/api/app/admin/system/update/status")
-		e.Response.Header().Set("Retry-After", "1")
-		e.Response.Header().Set("Cache-Control", "no-store")
-		return apiSuccessJSON(e, http.StatusAccepted, systemUpdateOperationResponse{Operation: operation})
-	})
-	admin.GET("/system/update/status", func(e *core.RequestEvent) error {
-		e.Response.Header().Set("Cache-Control", "no-store")
-		return apiSuccessJSON(e, http.StatusOK, systemUpdateOperationResponse{Operation: defaultSystemUpdateService.CurrentOperation(requestLocale(e.Request))})
-	})
-	admin.POST("/system/restart", func(e *core.RequestEvent) error {
-		locale := requestLocale(e.Request)
-		if _, err := decodeStrictJSON[systemRestartRequest](e.Request, locale); err != nil {
-			return e.BadRequestError(validationErrorMessage(locale, "common.invalidRequestBody", err), err)
-		}
-		if err := defaultSystemUpdateService.ReserveRestart(locale); err != nil {
-			return e.BadRequestError(err.Error(), nil)
-		}
-		if err := apiEmptySuccessJSON(e, http.StatusOK); err != nil {
-			defaultSystemUpdateService.RollbackRestart()
-			return err
-		}
-		// 只在管理员显式确认后退出，确保前端能先展示“更新完成”并开始等待健康检查恢复。
-		defaultSystemUpdateService.ScheduleRestart()
-		return nil
-	})
-	admin.GET("/media/icon-index", func(e *core.RequestEvent) error {
-		return handleBuiltInIconIndexStatus(app, e)
-	})
-	admin.POST("/media/icon-index/providers/{provider}/check", func(e *core.RequestEvent) error {
-		return handleBuiltInIconIndexProviderCheck(app, e)
-	})
-	admin.POST("/media/icon-index/providers/{provider}/refresh", func(e *core.RequestEvent) error {
-		return handleBuiltInIconIndexProviderRefresh(app, e)
-	})
 
 	auth := api.Group("/api/app").Bind(appAuthMiddleware(app))
-	auth.GET("/system/version", func(e *core.RequestEvent) error { return handleSystemVersion(e) })
 	auth.PUT("/account/password", func(e *core.RequestEvent) error {
 		locale := requestLocale(e.Request)
 		if err := demoModePolicy.RejectAccountMutation(e); err != nil {
@@ -321,9 +262,7 @@ func registerRoutes(app core.App, router *router.Router[*core.RequestEvent]) []a
 	auth.POST("/auth/passkeys/register/verify", func(e *core.RequestEvent) error { return handlePasskeyRegisterVerify(app, e) })
 	auth.POST("/auth/passkeys/{id}/delete", func(e *core.RequestEvent) error { return handlePasskeyDelete(app, e) })
 	auth.POST("/notifications/test", demoModeExternalSideEffectGuard(func(e *core.RequestEvent) error { return handleNotificationTest(app, e) }))
-	auth.GET("/notifications/overview", func(e *core.RequestEvent) error { return handleNotificationOverview(app, e) })
 	auth.GET("/notifications/history", func(e *core.RequestEvent) error { return handleNotificationHistory(app, e) })
-	auth.POST("/notifications/run", demoModeExternalSideEffectGuard(func(e *core.RequestEvent) error { return handleNotificationRun(app, e) }))
 	// 导入预览和应用都要求登录态；冲突判断只在当前用户数据内完成，避免备份里的来源 ID 探测他人订阅。
 	auth.POST("/import/preview", func(e *core.RequestEvent) error { return handleImportPreview(app, e) })
 	auth.POST("/import/apply", func(e *core.RequestEvent) error { return handleImportApply(app, e) })
@@ -335,27 +274,10 @@ func registerRoutes(app core.App, router *router.Router[*core.RequestEvent]) []a
 	auth.POST("/cloud-backups", demoModeExternalSideEffectGuard(func(e *core.RequestEvent) error { return handleCloudBackupsCreate(app, e) }))
 	auth.GET("/cloud-backups/{id}/download", demoModeExternalSideEffectGuard(func(e *core.RequestEvent) error { return handleCloudBackupsDownload(app, e) }))
 	auth.DELETE("/cloud-backups/{id}", demoModeExternalSideEffectGuard(func(e *core.RequestEvent) error { return handleCloudBackupsDelete(app, e) }))
-	// AI 识别只生成导入草稿，不直接写 subscriptions；最终仍必须走 import preview/apply 的用户确认链路。
-	auth.POST("/ai/subscriptions/recognize/stream", func(e *core.RequestEvent) error { return handleAIRecognizeSubscriptionsStream(app, e) })
-	auth.POST("/ai/subscriptions/recognize", func(e *core.RequestEvent) error { return handleAIRecognizeSubscriptions(app, e) })
-	auth.POST("/ai/subscriptions/test", func(e *core.RequestEvent) error { return handleAIRecognitionTestConnection(app, e) })
-	auth.POST("/ai/models/list", func(e *core.RequestEvent) error { return handleAIModelsList(app, e) })
 	// 业务数据统一经 Renewlet 产品 API；前端不得再直连 PocketBase collection REST，以免 Docker/Cloudflare 运行面漂移。
-	auth.GET("/api-tokens", func(e *core.RequestEvent) error { return handleAPITokensList(app, e) })
-	auth.POST("/api-tokens", func(e *core.RequestEvent) error { return handleAPITokenCreate(app, e) })
-	auth.DELETE("/api-tokens/{id}", func(e *core.RequestEvent) error { return handleAPITokenDelete(app, e) })
-	auth.GET("/telegram-bot/commands", func(e *core.RequestEvent) error { return handleTelegramBotCommandsStatus(app, e) })
-	auth.POST("/telegram-bot/commands", demoModeExternalSideEffectGuard(func(e *core.RequestEvent) error { return handleTelegramBotCommandsInstall(app, e) }))
-	auth.DELETE("/telegram-bot/commands", demoModeExternalSideEffectGuard(func(e *core.RequestEvent) error { return handleTelegramBotCommandsDelete(app, e) }))
 	auth.GET("/settings", func(e *core.RequestEvent) error { return handleSettingsRead(app, e) })
 	auth.PUT("/settings", func(e *core.RequestEvent) error { return handleSettingsUpdate(app, e) })
-	auth.GET("/custom-config", func(e *core.RequestEvent) error { return handleCustomConfigRead(app, e) })
-	auth.PUT("/custom-config", func(e *core.RequestEvent) error { return handleCustomConfigUpdate(app, e) })
 	// 汇率快照是登录态报表口径 API；Public API token 不读取也不能写入这组用户级私有报表状态。
-	auth.GET("/exchange-rate-snapshots", func(e *core.RequestEvent) error { return handleExchangeRateSnapshotsList(app, e) })
-	auth.PUT("/exchange-rate-snapshots/{month}", func(e *core.RequestEvent) error { return handleExchangeRateSnapshotPut(app, e) })
-	auth.GET("/subscriptions", func(e *core.RequestEvent) error { return handleSubscriptionsList(app, e) })
-	auth.POST("/subscriptions", func(e *core.RequestEvent) error { return handleSubscriptionCreate(app, e) })
 	auth.GET("/tasks", func(e *core.RequestEvent) error { return handleTasksList(app, e) })
 	auth.POST("/tasks", func(e *core.RequestEvent) error { return handleTaskCreate(app, e) })
 	// Task 静态子路由必须先于 {id}，避免 today/completions 被解释为任务 ID。
@@ -369,39 +291,6 @@ func registerRoutes(app core.App, router *router.Router[*core.RequestEvent]) []a
 	auth.GET("/tasks/{id}", func(e *core.RequestEvent) error { return handleTaskRead(app, e) })
 	auth.PATCH("/tasks/{id}", func(e *core.RequestEvent) error { return handleTaskUpdate(app, e) })
 	auth.DELETE("/tasks/{id}", func(e *core.RequestEvent) error { return handleTaskDelete(app, e) })
-	auth.POST("/subscriptions/bulk-public-visibility", func(e *core.RequestEvent) error { return handleBulkPublicVisibility(app, e) })
-	// 静态集合路由必须先于 {id} 详情路由注册，防止 index/analytics/calendar-feeds/facets/export 被解释成订阅 ID。
-	auth.GET("/subscriptions/index", func(e *core.RequestEvent) error { return handleSubscriptionsIndex(app, e) })
-	auth.GET("/subscriptions/analytics", func(e *core.RequestEvent) error { return handleSubscriptionsAnalytics(app, e) })
-	auth.GET("/subscriptions/calendar", func(e *core.RequestEvent) error { return handleSubscriptionsCalendar(app, e) })
-	auth.GET("/subscriptions/calendar-feeds", func(e *core.RequestEvent) error { return handleSubscriptionCalendarFeedsList(app, e) })
-	auth.GET("/subscriptions/facets", func(e *core.RequestEvent) error { return handleSubscriptionsFacets(app, e) })
-	auth.GET("/subscriptions/export", func(e *core.RequestEvent) error { return handleSubscriptionsExport(app, e) })
-	auth.GET("/subscriptions/{id}", func(e *core.RequestEvent) error { return handleSubscriptionRead(app, e) })
-	auth.PATCH("/subscriptions/{id}", func(e *core.RequestEvent) error { return handleSubscriptionUpdate(app, e) })
-	auth.DELETE("/subscriptions/{id}", func(e *core.RequestEvent) error { return handleSubscriptionDelete(app, e) })
-	auth.GET("/assets", func(e *core.RequestEvent) error { return handleAssetsList(app, e) })
-	auth.POST("/assets", func(e *core.RequestEvent) error { return handleAssetUpload(app, e) })
-	// 私有资产读取必须经过 handler 的 record.user 校验，不能直接暴露 PocketBase protected file URL。
-	auth.GET("/assets/{id}", func(e *core.RequestEvent) error { return handleAssetRead(app, e) })
-	auth.DELETE("/assets/{id}", func(e *core.RequestEvent) error { return handleAssetDelete(app, e) })
-	// Feed 管理 API 只服务登录用户；公开 ICS route 另走 token bearer secret，不复用 session。
-	auth.GET("/calendar-feed", func(e *core.RequestEvent) error { return handleCalendarFeedStatus(app, e) })
-	auth.POST("/calendar-feed", func(e *core.RequestEvent) error { return handleCalendarFeedCreate(app, e) })
-	auth.POST("/calendar-feed/rotate", func(e *core.RequestEvent) error { return handleCalendarFeedRotate(app, e) })
-	auth.DELETE("/calendar-feed", func(e *core.RequestEvent) error { return handleCalendarFeedDelete(app, e) })
-	auth.GET("/public-status-page", func(e *core.RequestEvent) error { return handlePublicStatusPageStatus(app, e) })
-	auth.POST("/public-status-page", func(e *core.RequestEvent) error { return handlePublicStatusPageCreate(app, e) })
-	auth.PATCH("/public-status-page", func(e *core.RequestEvent) error { return handlePublicStatusPageUpdate(app, e) })
-	auth.DELETE("/public-status-page", func(e *core.RequestEvent) error { return handlePublicStatusPageDelete(app, e) })
-	auth.POST("/subscriptions/{id}/renew", func(e *core.RequestEvent) error { return handleSubscriptionRenew(app, e) })
-	auth.GET("/subscriptions/{id}/calendar.ics", func(e *core.RequestEvent) error { return handleSubscriptionCalendarICSDownload(app, e) })
-	auth.GET("/subscriptions/{id}/calendar-feed", func(e *core.RequestEvent) error { return handleSubscriptionCalendarFeedStatus(app, e) })
-	auth.POST("/subscriptions/{id}/calendar-feed", func(e *core.RequestEvent) error { return handleSubscriptionCalendarFeedCreate(app, e) })
-	auth.POST("/subscriptions/{id}/calendar-feed/rotate", func(e *core.RequestEvent) error { return handleSubscriptionCalendarFeedRotate(app, e) })
-	auth.DELETE("/subscriptions/{id}/calendar-feed", func(e *core.RequestEvent) error { return handleSubscriptionCalendarFeedDelete(app, e) })
-	// 媒体候选统一入口承接 favicon 与内置 provider，前端不再拼旧 favicon-search/图标 provider 路径。
-	auth.POST("/media/candidates", mediaCandidates)
 
 	api.GET("/api/app/account/password-reset/status", func(e *core.RequestEvent) error {
 		return apiSuccessJSON(e, http.StatusOK, passwordResetStatusResponse{Enabled: app.Settings().SMTP.Enabled})

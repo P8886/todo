@@ -13,7 +13,7 @@
  *
  * 注意： `NotificationJobResult` 是 cron result | empty object。访问 message/channels 前必须用 `hasCronResult` 收窄。
  */
-import { useCallback, useMemo, useRef, useState, type RefObject } from "react";
+import { useCallback, useRef, useState, type RefObject } from "react";
 import { AlertTriangle, BellRing, CheckCircle2, Clock, History, RefreshCw, XCircle } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -24,7 +24,6 @@ import {
   Dialog,
   DialogTrigger,
 } from "@/components/ui/dialog";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { formatTimeZoneOffset } from "@/lib/time/time-zone";
 import { cn } from "@/lib/utils";
@@ -371,15 +370,12 @@ export function NotificationHistoryPanel({
   controller,
 }: NotificationHistoryPanelProps) {
   const [open, setOpen] = useState(false);
-  const [activeTab, setActiveTab] = useState<"upcoming" | "history">("upcoming");
   const [selectedJobId, setSelectedJobId] = useState<string | null>(null);
   const [detailJob, setDetailJob] = useState<NotificationHistoryJob | null>(null);
   const isCompactHistoryLayout = useMediaQuery("(max-width: 1023px)");
   const dialogScrollRef = useRef<HTMLDivElement>(null);
   const { t } = useI18n();
-  const overview = controller.overview;
   const history = controller.history;
-  const overviewData = overview.data;
   const historyData = history.data;
   const filterLabels: Array<{ value: NotificationHistoryStatusFilter; label: string }> = [
     { value: "all", label: t("notification.filter.all") },
@@ -387,46 +383,9 @@ export function NotificationHistoryPanel({
     { value: "failed", label: t("notification.status.failed") },
     { value: "skipped", label: t("notification.status.skipped") },
   ];
-  const latestJob = overviewData?.summary.latestJob ?? null;
-  const nextBatch = overviewData?.summary.nextContentBatch ?? null;
-  const blockerText = overviewData?.summary.blockers.includes("no_enabled_channels")
-    ? t("notification.blocker.noChannels")
-    : overviewData?.summary.blockers.includes("no_upcoming_items")
-      ? t("notification.blocker.noUpcoming")
-      : t("notification.blocker.ok");
-
-  const latestResult = useMemo(() => {
-    if (!latestJob) return t("notification.noHistory");
-    return `${t(`notification.status.${latestJob.status}`)} · ${getResultReason(latestJob)}`;
-  }, [latestJob, t]);
-
   return (
     <div className="min-w-0 rounded-lg border border-border bg-secondary/30 p-4">
       <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-        <ManagerDataBoundary state={overview} className="min-w-0 flex-1">
-        <div className="grid min-w-0 flex-1 gap-3 sm:grid-cols-3">
-          <SummaryValue
-            label={t("notification.nextCheck")}
-            value={
-              overviewData
-                ? formatSchedule(
-                  overviewData.summary.nextCheck.scheduledLocalDate,
-                  overviewData.summary.nextCheck.scheduledLocalTime,
-                  overviewData.summary.nextCheck.timeZone,
-                  overviewData.summary.nextCheck.scheduledInstantUtc,
-                )
-                : t("common.unknown")
-            }
-            muted={!overviewData}
-          />
-          <SummaryValue
-            label={t("notification.nextContent")}
-            value={nextBatch ? `${nextBatch.scheduledLocalDate} · ${t("notification.items", { count: nextBatch.items.length })}` : blockerText}
-            muted={!nextBatch}
-          />
-          <SummaryValue label={t("notification.latestRun")} value={latestResult} muted={!latestJob} />
-        </div>
-        </ManagerDataBoundary>
 
         <Dialog open={open} onOpenChange={setOpen}>
           <DialogTrigger asChild>
@@ -447,37 +406,27 @@ export function NotificationHistoryPanel({
               </Button>
             )}
           >
-              <Tabs value={activeTab} onValueChange={(value) => setActiveTab(value as "upcoming" | "history")} className="flex min-h-0 flex-1 flex-col">
+              <div className="flex min-h-0 flex-1 flex-col">
                 <div className="flex flex-col gap-3 border-b border-border px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-6">
-                  <TabsList className="w-full justify-start sm:w-auto">
-                    <TabsTrigger value="upcoming" className="flex-1 sm:flex-none">{t("notification.upcomingTab")}</TabsTrigger>
-                    <TabsTrigger value="history" className="flex-1 sm:flex-none">{t("notification.historyTab")}</TabsTrigger>
-                  </TabsList>
                   <Button
                     type="button"
                     variant="outline"
                     size="sm"
                     className="w-full gap-2 sm:w-auto"
-                    onClick={() => void (activeTab === "upcoming" ? overview.retry() : history.retry())}
-                    disabled={activeTab === "upcoming" ? overview.isRefreshing : history.isRefreshing}
+                    onClick={() => void history.retry()}
+                    disabled={history.isRefreshing}
                   >
                     <RefreshCw className={cn(
                       "h-4 w-4",
-                      (activeTab === "upcoming" ? overview.isRefreshing : history.isRefreshing) && "animate-spin",
+                      history.isRefreshing && "animate-spin",
                     )} />
                     {t("notification.refresh")}
                   </Button>
                 </div>
 
                 <div ref={dialogScrollRef} className="min-h-0 flex-1 overflow-y-auto px-4 py-5 sm:px-6" data-testid="notification-history-scroll">
-                  <TabsContent value="upcoming" className="mt-0">
-                    <p className="mb-4 text-xs leading-5 text-muted-foreground">{t("notification.upcomingDescription")}</p>
-                    <ManagerDataBoundary state={overview}>
-                      <UpcomingBatchList batches={overviewData?.upcoming ?? []} scrollElementRef={dialogScrollRef} />
-                    </ManagerDataBoundary>
-                  </TabsContent>
 
-                  <TabsContent value="history" className="mt-0 grid gap-4">
+                  <div className="mt-0 grid gap-4">
                     <p className="text-xs leading-5 text-muted-foreground">{t("notification.executionSnapshotsDescription")}</p>
                     <div className="flex min-w-0 flex-wrap gap-2">
                       {filterLabels.map((item) => (
@@ -519,9 +468,9 @@ export function NotificationHistoryPanel({
                         </Button>
                       </div>
                     ) : null}
-                  </TabsContent>
+                  </div>
                 </div>
-              </Tabs>
+              </div>
           </SettingsManagerDialogFrame>
           <HistoryDetailDrawer
             job={detailJob}

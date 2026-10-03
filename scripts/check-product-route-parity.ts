@@ -59,7 +59,7 @@ function parseWorkerRouteManifest(value: unknown): WorkerRouteManifestEntry[] {
 }
 
 const runtimeOnly = {
-  go: new Set(["GET /api/cron/notifications"]),
+  go: new Set<string>(),
   worker: new Set<string>(),
 };
 
@@ -80,10 +80,10 @@ try {
   }
 
   const workerTest = spawnSync(
-    "pnpm",
-    ["--filter", "@renewlet/cloudflare", "exec", "vitest", "run", "src/route-manifest.test.ts"],
+    process.execPath,
+    [join(repoRoot, "apps/worker/node_modules/vitest/vitest.mjs"), "run", "src/route-manifest.test.ts"],
     {
-      cwd: repoRoot,
+      cwd: join(repoRoot, "apps/worker"),
       encoding: "utf8",
       env: { ...process.env, RENEWLET_WORKER_ROUTE_MANIFEST_OUTPUT: workerManifestPath },
     },
