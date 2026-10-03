@@ -2,6 +2,8 @@
 
 从 Renewlet 独立抽出的完整待办项目。前端、API、后台提醒和数据库均在本目录运行，不依赖原项目的运行实例或数据目录。
 
+已部署：[打开 Todo](https://todo.552412.workers.dev/setup)。首次创建管理员后使用；资源及验证记录见 [DEPLOYMENT.md](DEPLOYMENT.md)。
+
 ## 功能
 
 - 待办创建、编辑、删除、启停，标题、备注、开始与结束日期。
@@ -48,11 +50,11 @@ docker compose up -d --build
 
 ## Cloudflare
 
-复用 Worker/D1 后端、每分钟 Cron 及原有受保护迁移部署流程。`wrangler.jsonc` 的 Worker/D1 名称为 `todo`，R2 为 `todo-assets`，D1 ID 是占位值。部署前创建本项目自己的资源并填写配置；本次迁移没有创建、修改或部署线上资源。
+复用 Worker/D1 后端、每分钟 Cron 及原有受保护迁移部署流程。`wrangler.jsonc` 的 Worker/D1 名称为 `todo`，R2 为 `todo-assets`，D1 ID 是占位值。部署前创建本项目自己的资源并填写配置；当前独立部署的真实资源记录见 `DEPLOYMENT.md`；实际 generated 配置保留在本目录的 ignored 文件中。
 
 ```powershell
 pnpm build:cloudflare
-pnpm deploy -- --config wrangler.generated.jsonc --maintenance-config wrangler.maintenance.generated.jsonc
+pnpm run deploy --config wrangler.generated.jsonc --maintenance-config wrangler.maintenance.generated.jsonc
 ```
 
 生成配置沿用 `scripts/generate-cloudflare-wrangler-config.ts` 的真实环境变量：`CLOUDFLARE_API_TOKEN`、`CLOUDFLARE_ACCOUNT_ID`、`WORKER_NAME`、`D1_DATABASE_ID`、`R2_BUCKET_NAME`、`CLOUDFLARE_OBSERVABILITY_PROFILE`；设置好后运行 `pnpm cloudflare:config:ci`。不使用原 Renewlet 的线上资源 ID。

@@ -51,3 +51,7 @@ Cloudflare 模板使用 Todo 名称与占位 D1 ID，没有复制源项目的 ig
 没有验证真实通知收件、远程云存储连接、生产 Docker 镜像构建或 Cloudflare 线上部署。本次没有创建或变更线上资源。测试服务已停止；浏览器使用的虚构账户和数据库保留在被 Git 忽略的 `apps/docker-server/.todo-smoke-data` 中，与正式运行目录 `pb_data` 分开。自动审批拒绝删除该临时目录，理由仅为 `blocked by policy`，因此没有强行清理。
 
 运行方式及从原项目恢复数据的步骤见 [README.md](README.md)。
+
+## 后续部署
+
+2026-10-03 按用户后续要求发布到 552412@qq.com 的独立 Cloudflare 资源，并完成生产构建及公开线上入口验证；详见 [DEPLOYMENT.md](DEPLOYMENT.md)。上面的“未执行完整 build / 未部署”描述的是迁移阶段的验证范围。
