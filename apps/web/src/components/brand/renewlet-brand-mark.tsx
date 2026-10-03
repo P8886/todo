@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-import { RenewletLogo } from "@/components/icons/renewlet-logo";
+import { TodoLogo } from "@/components/icons/todo-logo";
 import Link from "@/components/router-link";
 import { cn } from "@/lib/utils";
 
@@ -32,7 +32,7 @@ type RenewletBrandMarkProps = {
 export function RenewletBrandMark({
   size = "md",
   href,
-  ariaLabel = "Renewlet",
+  ariaLabel = "Todo",
   interactive = Boolean(href),
   className,
   "aria-label": nonInteractiveLabel,
@@ -45,7 +45,7 @@ export function RenewletBrandMark({
     brandMarkFrameClasses[size],
     className,
   );
-  const logo = <RenewletLogo className={brandMarkLogoClasses[size]} />;
+  const logo = <TodoLogo className={brandMarkLogoClasses[size]} />;
 
   if (href) {
     return (

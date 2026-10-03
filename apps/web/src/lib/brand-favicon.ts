@@ -52,9 +52,11 @@ export function buildBrandFaviconSvg(primary: string, glow: string, isDark: bool
     '<rect x="4" y="4" width="56" height="56" rx="18" fill="' + shell + '"/>',
     '<rect x="5.5" y="5.5" width="53" height="53" rx="16.5" fill="' + inner + '" stroke="' + rim + '" stroke-width="1.5"/>',
     '<rect x="5.5" y="5.5" width="53" height="53" rx="16.5" fill="url(#glow)"/>',
-    '<rect x="13" y="21" width="29" height="8" rx="4" fill="#F8FAFC"/>',
-    '<circle cx="49" cy="25" r="4" fill="hsl(' + primary + ')"/>',
-    '<rect x="17" y="40" width="31" height="5" rx="2.5" fill="hsl(' + primary + ')" opacity="0.76"/>',
+    '<g transform="translate(8 7) scale(2)">',
+    '<path d="M13 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V10" fill="none" stroke="#F8FAFC" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>',
+    '<path d="M13 3v5h5L13 3Z" fill="#F8FAFC" fill-opacity="0.25" stroke="#F8FAFC" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>',
+    '<path d="m8 13 3.5 3.5L20 8" fill="none" stroke="hsl(' + primary + ')" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>',
+    "</g>",
     "</svg>",
   ].join("");
 }
