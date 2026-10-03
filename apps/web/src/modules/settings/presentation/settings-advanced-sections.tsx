@@ -59,6 +59,8 @@ export function SettingsAdvancedSections({
 
   return (
     <>
+      <TaskDataPanel settings={settings} initialFile={cloudBackupRestoreFile} onFileConsumed={() => setCloudBackupRestoreFile(null)} />
+
       <CloudBackupSection
         id="settings-cloud-backup"
         className={SETTINGS_SECTION_SCROLL_CLASS}
@@ -130,8 +132,6 @@ export function SettingsAdvancedSections({
           <NotificationHistoryPanel controller={notificationHistory} />
         </div>
       </section>
-
-      <TaskDataPanel settings={settings} initialFile={cloudBackupRestoreFile} onFileConsumed={() => setCloudBackupRestoreFile(null)} />
 
       <RawErrorResponseDialog
         open={notificationTestErrorDetailsOpen}

@@ -8,7 +8,7 @@
 | URL | `https://todo.552412.workers.dev` |
 | D1 | `todo`，`332700ec-99f3-4eb8-b365-d2c7834198dd` |
 | R2 | `todo-assets` |
-| Worker 版本 | `669ea4ac-e73d-4271-bba0-dccbd19ed03b` |
+| Worker 版本 | `ee1df3f3-56d3-45da-92c4-ea3f12b5cef7` |
 | 流量 | 100% |
 | Cron 配置 | 每分钟 `* * * * *` |
 
@@ -29,3 +29,9 @@ pnpm run deploy --config wrangler.generated.jsonc --maintenance-config wrangler.
 ```
 
 远端数据库运维需要有效的认证环境；沿用本次 Wrangler profile 与受保护部署流程。凭据不应保存到 Git 或文档中。
+
+设置目录对齐修复已发布；8 个目录项与右侧区块顺序、点击定位和高亮在本地浏览器验证通过，线上设置资源内容与此次构建一致。
+
+名称登录与独立 Todo Logo 已发布。登录支持现有 `name` 字段或邮箱，名称精确匹配；同名账号使用邮箱登录。登录 schema 10 项、Worker 认证 24 项、前端认证 12 项及 Docker 名称登录/人机验证测试通过；本地浏览器验证两种登录及新 Logo，线上登录界面、新 favicon、名称请求校验与健康检查已验证。
+
+主题按钮已改为深色模式显示太阳、浅色模式显示月亮，跟随系统时按实际主题切换。界面中的旧品牌文案与新云备份默认目录已改为 Todo；已保存的备份路径与旧备份协议标识保留。浏览器主题切换和 16 项云备份 schema 测试通过。
