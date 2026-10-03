@@ -464,7 +464,7 @@ msgstr "Email or name"
 
 #. js-lingui-explicit-id
 msgid "auth.accountPlaceholder"
-msgstr "Enter your email or user name"
+msgstr "Enter your email or username"
 
 #. js-lingui-explicit-id
 msgid "auth.rememberAccount"

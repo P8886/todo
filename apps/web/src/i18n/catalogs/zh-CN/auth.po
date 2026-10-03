@@ -464,7 +464,7 @@ msgstr "邮箱或名称"
 
 #. js-lingui-explicit-id
 msgid "auth.accountPlaceholder"
-msgstr "输入邮箱或创建用户时的名称"
+msgstr "输入邮箱或用户名"
 
 #. js-lingui-explicit-id
 msgid "auth.rememberAccount"
