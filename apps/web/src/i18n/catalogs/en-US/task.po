@@ -473,7 +473,7 @@ msgstr "Export task backup"
 
 #. js-lingui-explicit-id
 msgid "taskData.file"
-msgstr "Import a Todo or Renewlet JSON / ZIP backup"
+msgstr "Import a Todo JSON / ZIP backup"
 
 #. js-lingui-explicit-id
 msgid "taskData.skip"

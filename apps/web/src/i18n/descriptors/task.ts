@@ -4,7 +4,7 @@ export const messages = [
   msg({ id: "taskData.title", message: "导入与导出" }),
   msg({ id: "taskData.includeSecrets", message: "导出包含通知凭据" }),
   msg({ id: "taskData.export", message: "导出待办备份" }),
-  msg({ id: "taskData.file", message: "导入 Todo 或 Renewlet 的 JSON / ZIP 备份" }),
+  msg({ id: "taskData.file", message: "导入 Todo 的 JSON / ZIP 备份" }),
   msg({ id: "taskData.skip", message: "跳过已有待办" }),
   msg({ id: "taskData.replace", message: "替换已有待办" }),
   msg({ id: "taskData.preview", message: "预览恢复" }),

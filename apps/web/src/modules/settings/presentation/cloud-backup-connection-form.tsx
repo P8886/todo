@@ -115,7 +115,7 @@ export function CloudBackupConnectionForm({
                   value={form.webdavPath}
                   disabled={disabled}
                   onChange={(event) => onTextChange("webdavPath", event.target.value)}
-                  placeholder="renewlet"
+                  placeholder="todo"
                   className="h-9 border-border bg-background"
                   aria-describedby={describedBy}
                 />
@@ -184,7 +184,7 @@ export function CloudBackupConnectionForm({
                   value={form.s3Prefix}
                   disabled={disabled}
                   onChange={(event) => onTextChange("s3Prefix", event.target.value)}
-                  placeholder="renewlet"
+                  placeholder="todo"
                   className="h-9 border-border bg-background"
                   aria-describedby={describedBy}
                 />

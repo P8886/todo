@@ -473,7 +473,7 @@ msgstr "导出待办备份"
 
 #. js-lingui-explicit-id
 msgid "taskData.file"
-msgstr "导入 Todo 或 Renewlet 的 JSON / ZIP 备份"
+msgstr "导入 Todo 的 JSON / ZIP 备份"
 
 #. js-lingui-explicit-id
 msgid "taskData.skip"

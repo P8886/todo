@@ -66,7 +66,7 @@ msgstr "Todo does not inject custom head HTML by default. An instance operator c
 #. js-lingui-explicit-id
 #: src/i18n/descriptors/legal.ts:26
 msgid "legal.terms.intro"
-msgstr "Todo (renewlet) is an open-source subscription management tool. This page explains the basic rules you should understand when using this project or a deployed instance."
+msgstr "Todo is an open-source task and reminder tool. This page explains the basic rules you should understand when using this project or a deployed instance."
 
 #. js-lingui-explicit-id
 #: src/i18n/descriptors/legal.ts:10

@@ -91,7 +91,7 @@ func (settings *cloudBackupWebDAVSettings) NormalizeAndValidate() error {
 	if strings.Contains(strings.TrimSpace(settings.Path), "..") {
 		return errors.New("CLOUD_BACKUP_WEBDAV_PATH_INVALID")
 	}
-	settings.Path = normalizeCloudBackupPrefix(settings.Path, "renewlet")
+	settings.Path = normalizeCloudBackupPrefix(settings.Path, "todo")
 	parsed, err := url.Parse(settings.URL)
 	if err != nil || parsed.Scheme != "https" || parsed.Host == "" {
 		return errors.New("CLOUD_BACKUP_WEBDAV_URL_INVALID")
@@ -109,7 +109,7 @@ func (settings *cloudBackupS3Settings) NormalizeAndValidate() error {
 	if strings.Contains(strings.TrimSpace(settings.Prefix), "..") {
 		return errors.New("CLOUD_BACKUP_S3_PREFIX_INVALID")
 	}
-	settings.Prefix = normalizeCloudBackupPrefix(settings.Prefix, "renewlet")
+	settings.Prefix = normalizeCloudBackupPrefix(settings.Prefix, "todo")
 	settings.AccessKeyID = strings.TrimSpace(settings.AccessKeyID)
 	parsed, err := url.Parse(settings.Endpoint)
 	if err != nil || parsed.Scheme != "https" || parsed.Host == "" {

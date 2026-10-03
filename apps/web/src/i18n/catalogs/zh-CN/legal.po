@@ -66,7 +66,7 @@ msgstr "Todo 默认不注入自定义 head HTML。实例运营者可以启用拥
 #. js-lingui-explicit-id
 #: src/i18n/descriptors/legal.ts:26
 msgid "legal.terms.intro"
-msgstr "Todo（renewlet）是一个开源的订阅管理工具。本页面用于说明你在使用本项目或其部署实例时需要了解的基本规则。"
+msgstr "Todo 是一个开源的待办与提醒工具。本页面用于说明你在使用本项目或其部署实例时需要了解的基本规则。"
 
 #. js-lingui-explicit-id
 #: src/i18n/descriptors/legal.ts:10

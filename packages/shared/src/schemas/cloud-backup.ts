@@ -28,7 +28,7 @@ const cloudBackupDefaultTargetStatus = {
   lastError: null,
   updatedAt: null,
 } as const;
-const cloudBackupDefaultRemotePrefix = "renewlet";
+const cloudBackupDefaultRemotePrefix = "todo";
 
 export const cloudBackupProviderSchema = z.enum(["webdav", "s3"]);
 export type CloudBackupProvider = z.infer<typeof cloudBackupProviderSchema>;

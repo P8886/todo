@@ -128,8 +128,8 @@ describe("cloud backup schemas", () => {
       policy: cloudBackupPolicySchema.parse({}),
     });
 
-    expect(webdav.webdav?.path).toBe("renewlet");
-    expect(s3.s3?.prefix).toBe("renewlet");
+    expect(webdav.webdav?.path).toBe("todo");
+    expect(s3.s3?.prefix).toBe("todo");
   });
 
   it("validates provider-level policy and create requests", () => {
