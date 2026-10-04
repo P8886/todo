@@ -306,7 +306,13 @@ export function createCronJobResult(input: {
       enabledChannels: input.settings.enabledChannels,
       showExpired: input.settings.showExpired,
     },
-    message: input.message,
+    message: {
+      title: input.message.title,
+      content: input.message.content,
+      timestamp: input.message.timestamp,
+      hasPayload: input.message.hasPayload,
+      items: input.message.items,
+    },
     channels: normalizeJobChannels(input.channels),
   };
 }

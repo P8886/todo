@@ -11,6 +11,34 @@ function settings(overrides: Partial<NotificationEmailSettings> = {}): Notificat
 }
 
 describe("buildNotificationEmail", () => {
+  it("renders task reminder content without the channel check panel", () => {
+    const message: NotificationEmailMessage = {
+      kind: "task",
+      title: "待办未完成",
+      content: "移动签到\n\n计划时间：21:30\n状态：尚未完成\n\n未完成子任务：\n- 信用卡还款",
+      timestamp: "2026-10-04 21:30 Asia/Shanghai",
+      hasPayload: true,
+      items: [],
+    };
+    const email = buildNotificationEmail(settings(), message, { locale: "zh-CN" });
+
+    expect(email.html).toContain("待办未完成");
+    expect(email.html).toContain("移动签到");
+    expect(email.html).toContain("计划时间：21:30");
+    expect(email.html).toContain("状态：尚未完成");
+    expect(email.html).toContain("未完成子任务：");
+    expect(email.html).toContain("信用卡还款");
+    expect(email.html).toContain("© Todo");
+    expect(email.html).not.toContain("Renewlet");
+    expect(email.html).not.toContain("配置检查");
+    expect(email.html).not.toContain('class="email-summary-panel"');
+    expect(email.text).toBe(message.content + "\n\n" + message.timestamp);
+    const english = buildNotificationEmail(settings(), { ...message, title: "Task incomplete" }, { locale: "en-US" });
+    expect(english.html).not.toContain("Channel check");
+    expect(english.html).not.toContain("Renewlet");
+    expect(english.html).toContain("Task incomplete");
+  });
+
   it("renders zh-CN reminder groups with the modern light-only template", () => {
     const email = buildNotificationEmail(settings({ themeVariant: "ocean" }), {
       title: "Renewlet 订阅提醒",
@@ -266,7 +294,7 @@ function expectEmailBrand(html: string) {
   expect(html).toContain("class=\"email-brand-lockup\"");
   expect(html).toContain("class=\"email-brand-lockup-mark\"");
   expect(html).not.toContain("class=\"email-brand-mark\"");
-  expect(html).toContain("Renewlet");
+  expect(html).toContain("Todo");
   expect(html).toContain("#111720");
   expect(html).toContain("#26313D");
   expect(html).toContain("#F8FAFC");

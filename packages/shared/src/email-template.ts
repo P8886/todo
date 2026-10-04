@@ -48,6 +48,7 @@ export interface NotificationEmailItem {
 
 /** 渠道层传入邮件模板的统一消息，不包含任何 SMTP token 或 provider 响应。 */
 export interface NotificationEmailMessage {
+  kind?: "task";
   title: string;
   content: string;
   timestamp: string;
@@ -152,7 +153,7 @@ export interface EmailTemplateData {
   brand: EmailBrand;
 }
 
-export type EmailLayoutMode = "reminder-list" | "test-status" | "empty-message" | "compact-message";
+export type EmailLayoutMode = "reminder-list" | "test-status" | "empty-message" | "compact-message" | "task-message";
 
 export interface EmailSummaryPanel {
   eyebrow: string;
@@ -230,8 +231,8 @@ function buildEmailTemplateData(
     : input;
   const theme = emailThemeFromSettings(settings);
   const groups = message.items.length > 0 ? buildEmailTemplateGroups(message.items, copy) : [];
-  const statusLabel = emailStatusLabel(itemCount, input.hasPayload, copy);
-  const messagePanel = layoutMode === "empty-message" || layoutMode === "compact-message"
+  const statusLabel = input.kind === "task" ? input.title : emailStatusLabel(itemCount, input.hasPayload, copy);
+  const messagePanel = layoutMode === "empty-message" || layoutMode === "compact-message" || layoutMode === "task-message"
     ? { label: copy.message, lines: splitEmailContentLines(message.content, copy) }
     : null;
   const cta = emailCtaFromAppUrl(options.appUrl ?? "", hasReminderItems, copy);
@@ -255,6 +256,7 @@ function buildEmailTemplateData(
 
 function emailLayoutMode(input: NotificationEmailMessage, compact: boolean): EmailLayoutMode {
   if (compact) return "compact-message";
+  if (input.kind === "task") return "task-message";
   if (input.items.length > 0) return "reminder-list";
   return input.hasPayload ? "test-status" : "empty-message";
 }
@@ -388,7 +390,7 @@ function emailBrand(): EmailBrand {
     accent: "#10B981",
   };
   return {
-    name: "Renewlet",
+    name: "Todo",
     headerMark: {
       ...base,
       size: 28,

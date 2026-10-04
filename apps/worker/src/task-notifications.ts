@@ -211,6 +211,7 @@ function taskNotificationMessage(
   unfinishedSubtasks: string[] = [],
 ): NotificationEmailMessage {
   return {
+    kind: "task",
     title: serverText(locale, repeatIndex > 0 ? "task.notification.repeatTitle" : "task.notification.title"),
     content: [
       title,

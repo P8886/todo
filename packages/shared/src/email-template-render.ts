@@ -60,7 +60,7 @@ export function renderEmailTemplate(data: EmailTemplateData): string {
 
           <tr>
             <td class="email-main-card" style="background:${data.theme.surface}; border:1px solid ${data.theme.border}; border-radius:20px; overflow:hidden;${cardBottomPadding}">
-              ${renderSummaryPanel(data)}
+              ${data.layoutMode === "task-message" ? "" : renderSummaryPanel(data)}
               ${titleBlock}
               ${bodyContent}
               ${cta}
@@ -89,7 +89,7 @@ function renderTitleBlock(data: EmailTemplateData): string {
 
 function renderBodyContent(data: EmailTemplateData): string {
   if (data.layoutMode === "reminder-list") return renderGroups(data);
-  if (data.layoutMode === "empty-message" || data.layoutMode === "compact-message") return renderMessagePanel(data);
+  if (data.layoutMode === "empty-message" || data.layoutMode === "compact-message" || data.layoutMode === "task-message") return renderMessagePanel(data);
   return "";
 }
 
@@ -257,7 +257,7 @@ function renderFooter(data: EmailTemplateData): string {
                   <td align="center" style="padding-top:8px; color:#94A3B8; font-size:12px; line-height:20px;">${escapeHtml(data.copy.footer)}</td>
                 </tr>
                 <tr>
-                  <td align="center" style="padding-top:18px; color:#94A3B8; font-size:11px; line-height:16px;">© Renewlet</td>
+                  <td align="center" style="padding-top:18px; color:#94A3B8; font-size:11px; line-height:16px;">© ${escapeHtml(data.brand.name)}</td>
                 </tr>
               </table>
             </td>
