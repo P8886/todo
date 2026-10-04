@@ -2,7 +2,6 @@ import zhCatalog from "../data/server-i18n/active.zh-CN.json";
 import enCatalog from "../data/server-i18n/active.en-US.json";
 import { FALLBACK_LOCALE, type Locale, type RepeatReminderInterval, type RepeatReminderWindow } from "./runtime";
 import { renderEmailTemplate } from "./email-template-render";
-import { emailLogoPng } from "./email-logo";
 import { moneyToNumber, type MoneyString } from "./money";
 
 export const EMAIL_MAX_HTML_BYTES = 100 * 1024;
@@ -63,17 +62,10 @@ export interface BuildNotificationEmailOptions {
   appUrl?: string;
 }
 
-export interface NotificationInlineImage {
-  contentId: string;
-  contentType: "image/png";
-  base64: string;
-}
-
 export interface NotificationEmail {
   subject: string;
   text: string;
   html: string;
-  inlineImages: NotificationInlineImage[];
 }
 
 /** 邮件 HTML 主题色是内联样式输入；必须控制在模板可预测的颜色 token 内。 */
@@ -210,7 +202,6 @@ export function buildNotificationEmail(
     subject: message.title,
     text: `${message.content}\n\n${message.timestamp}`,
     html,
-    inlineImages: [{ contentId: "todo-logo", contentType: "image/png", base64: emailLogoPng(data.brand.headerMark.accent) }],
   };
 }
 

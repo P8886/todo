@@ -113,13 +113,11 @@ describe("buildNotificationEmail", () => {
     expect(email.html).not.toContain("display: flex");
     expect(email.html).not.toContain("display:grid");
     expect(email.html).not.toContain("display: grid");
-    expect(email.html.match(/<img\b/g)).toHaveLength(1);
+    expect(email.html).not.toContain("<img");
     expect(email.html).not.toContain("<svg");
     expect(email.html).not.toContain("background-image");
     expect(email.html).not.toContain("logo.svg");
-    expect(email.html).toContain("cid:todo-logo");
-    expect(email.inlineImages).toHaveLength(1);
-    expect(email.inlineImages[0]).toMatchObject({ contentId: "todo-logo", contentType: "image/png" });
+    expect(email.html).not.toContain("cid:");
   });
 
   it("renders long reminder lists as compact ledger rows without item badges", () => {
@@ -252,7 +250,7 @@ describe("buildNotificationEmail", () => {
     expect(email.html).toContain("&lt;img src=x onerror=alert(1)&gt;");
     expect(email.html).toContain("&lt;USD&gt;");
     expect(email.html).not.toContain("<script");
-    expect(email.html.match(/<img\b/g)).toHaveLength(1);
+    expect(email.html).not.toContain("<img");
     expect(email.html).not.toContain("https://cdn.example.com/private-logo.png");
   });
 
@@ -299,7 +297,8 @@ function expectEmailBrand(html: string) {
   expect(html).toContain("Todo");
   expect(html).toContain("#121821");
   expect(html).toContain("#292F38");
-  expect(html).toContain('src="cid:todo-logo"');
+  expect(html).toContain('class="email-todo-logo"');
+  expect(html).not.toContain("cid:");
   expect(html).not.toContain(">R</td>");
   expect(html).not.toContain(">R</div>");
   expect(html).not.toContain("logo.svg");

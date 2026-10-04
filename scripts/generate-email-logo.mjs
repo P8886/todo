@@ -1,5 +1,4 @@
 import fs from "node:fs";
-import { deflateSync } from "node:zlib";
 import { chromium } from "@playwright/test";
 
 const source = fs.readFileSync("apps/web/src/components/icons/todo-logo.tsx", "utf8");
@@ -26,13 +25,13 @@ try {
     ctx.drawImage(image, 0, 0);
     return Array.from(ctx.getImageData(0, 0, size, size).data);
   }, { source: svg(body), size });
-  const base = Buffer.from(await render(paths.slice(0, 2).join("")));
+  const base = await render(paths.slice(0, 2).join(""));
   const check = await render(paths[2]);
-  const mask = Buffer.from(check.filter((_, index) => index % 4 === 3));
+  const mask = check.filter((_, index) => index % 4 === 3);
   const output = {
     size,
-    base: deflateSync(base).toString("base64"),
-    check: deflateSync(mask).toString("base64"),
+    base,
+    check: mask,
   };
   fs.writeFileSync("packages/shared/data/email-logo.json", JSON.stringify(output, null, 2) + "\n");
   console.log("Generated email logo pixels directly from TodoLogo.tsx.");

@@ -1,4 +1,5 @@
 import type { EmailBrandMark, EmailTemplateData, EmailTemplateItem } from "./email-template";
+import { emailLogoHtml } from "./email-logo";
 
 /**
  * renderEmailTemplate 渲染通知邮件 HTML。
@@ -132,7 +133,7 @@ function renderBrandMark(mark: EmailBrandMark, className: string): string {
   return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="${mark.size}" height="${mark.size}" class="${className}" bgcolor="${mark.background}" style="width:${mark.size}px; height:${mark.size}px; border-collapse:separate; border-spacing:0; background:${mark.background}; border:1px solid ${mark.border}; border-radius:${mark.radius}px;">
                                   <tr>
                                     <td align="center" valign="middle" style="padding:0; vertical-align:middle;">
-                                      <img src="cid:todo-logo" alt="Todo" width="14" height="14" style="display:block; width:14px; height:14px; border:0;">
+                                      ${emailLogoHtml(mark.accent, mark.background)}
                                     </td>
                                   </tr>
                                 </table>`;
