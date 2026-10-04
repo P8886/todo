@@ -20,6 +20,23 @@ describe("composeEmail", () => {
     expect(body).toContain("--renewlet-notification-alternative--");
   });
 
+  it("embeds the logo as a related PNG attachment matching the HTML CID", () => {
+    const logo = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aBZsAAAAASUVORK5CYII=";
+    const body = composeEmail({
+      ...email(),
+      html: '<img src="cid:todo-logo" alt="Todo">',
+      inlineImages: [{ contentId: "todo-logo", contentType: "image/png", base64: logo }],
+    }, from, to, null);
+    expect(body).toContain('Content-Type: multipart/related; boundary="todo-notification-related"');
+    expect(body).toContain('Content-Type: multipart/alternative; boundary="renewlet-notification-alternative"');
+    expect(body).toContain("Content-Type: image/png");
+    expect(body).toContain("Content-ID: <todo-logo>");
+    expect(body).toContain('Content-Disposition: inline; filename="todo-logo.png"');
+    expect(body).toContain('src="cid:todo-logo"');
+    expect(body).toContain(logo.slice(0, 76) + "\r\n" + logo.slice(76));
+    expect(body).toContain("--todo-notification-related--");
+  });
+
   it("encodes non-ascii headers and sanitizes header newlines", () => {
     const body = composeEmail({
       ...email(),

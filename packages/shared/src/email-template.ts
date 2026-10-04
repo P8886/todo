@@ -2,6 +2,7 @@ import zhCatalog from "../data/server-i18n/active.zh-CN.json";
 import enCatalog from "../data/server-i18n/active.en-US.json";
 import { FALLBACK_LOCALE, type Locale, type RepeatReminderInterval, type RepeatReminderWindow } from "./runtime";
 import { renderEmailTemplate } from "./email-template-render";
+import { emailLogoPng } from "./email-logo";
 import { moneyToNumber, type MoneyString } from "./money";
 
 export const EMAIL_MAX_HTML_BYTES = 100 * 1024;
@@ -15,6 +16,7 @@ const SERVER_CATALOGS: Record<Locale, ServerCatalog> = {
 };
 
 export interface NotificationEmailSettings {
+  themeMode?: string;
   themeVariant: string;
   themeCustomColor: {
     h: number;
@@ -61,10 +63,17 @@ export interface BuildNotificationEmailOptions {
   appUrl?: string;
 }
 
+export interface NotificationInlineImage {
+  contentId: string;
+  contentType: "image/png";
+  base64: string;
+}
+
 export interface NotificationEmail {
   subject: string;
   text: string;
   html: string;
+  inlineImages: NotificationInlineImage[];
 }
 
 /** 邮件 HTML 主题色是内联样式输入；必须控制在模板可预测的颜色 token 内。 */
@@ -201,6 +210,7 @@ export function buildNotificationEmail(
     subject: message.title,
     text: `${message.content}\n\n${message.timestamp}`,
     html,
+    inlineImages: [{ contentId: "todo-logo", contentType: "image/png", base64: emailLogoPng(data.brand.headerMark.accent) }],
   };
 }
 
@@ -239,7 +249,7 @@ function buildEmailTemplateData(
     timestamp: input.timestamp,
     copy,
     theme,
-    brand: emailBrand(),
+    brand: emailBrand(settings),
   };
 }
 
@@ -371,12 +381,22 @@ function emailThemeFromSettings(settings: NotificationEmailSettings): EmailTheme
   };
 }
 
-function emailBrand(): EmailBrand {
+function emailBrand(settings: NotificationEmailSettings): EmailBrand {
+  const [h, s, l] = emailThemeHsl(settings);
+  let lightness = l;
+  if (settings.themeMode !== "light") {
+    switch (settings.themeVariant) {
+      case "ocean": lightness = 50; break;
+      case "sunset": lightness = 53; break;
+      case "lavender": lightness = 60; break;
+      case "rose": lightness = 55; break;
+    }
+  }
   const base = {
-    background: "#111720",
-    border: "#26313D",
+    background: "#121821",
+    border: "#292F38",
     foreground: "#F8FAFC",
-    accent: "#10B981",
+    accent: hslToHex(h, s, lightness),
   };
   return {
     name: "Todo",

@@ -1,3 +1,6 @@
+import type { NotificationInlineImage } from "@renewlet/shared/email-template";
+
+const RELATED_BOUNDARY = "todo-notification-related";
 const MIME_BOUNDARY = "renewlet-notification-alternative";
 
 /** SMTP 发送层的窄邮件输入；HTML 和 Text 已由 shared 邮件模板生成。 */
@@ -6,6 +9,7 @@ export interface SmtpEmail {
   subject: string;
   text: string;
   html: string;
+  inlineImages?: readonly NotificationInlineImage[];
 }
 
 /** 已解析邮箱地址；raw 保留展示名用于 header，address 用于 SMTP envelope。 */
@@ -16,17 +20,32 @@ export interface Mailbox {
 
 /** 组装 multipart/alternative 邮件，确保 Cloudflare 邮件与 Go 邮件保持同语义 fallback。 */
 export function composeEmail(email: SmtpEmail, from: Mailbox, to: Mailbox[], replyTo: Mailbox | null): string {
+  let contentType = `multipart/alternative; boundary="${MIME_BOUNDARY}"`;
+  let body = composeAlternativeBody(email);
+  if (email.inlineImages && email.inlineImages.length > 0) {
+    contentType = `multipart/related; boundary="${RELATED_BOUNDARY}"`;
+    const images = email.inlineImages.map((image) => [
+      `--${RELATED_BOUNDARY}`,
+      `Content-Type: ${image.contentType}`,
+      `Content-ID: <${sanitizeHeader(image.contentId)}>`,
+      `Content-Disposition: inline; filename="${sanitizeHeader(image.contentId)}.png"`,
+      "Content-Transfer-Encoding: base64",
+      "",
+      image.base64.replace(/(.{76})/g, "$1\r\n"),
+    ].join("\r\n")).join("\r\n");
+    body = [`--${RELATED_BOUNDARY}`, `Content-Type: multipart/alternative; boundary="${MIME_BOUNDARY}"`, "", body, images, `--${RELATED_BOUNDARY}--`, ""].join("\r\n");
+  }
   const headers = [
     `From: ${formatMailboxHeader(from)}`,
     `To: ${to.map(formatMailboxHeader).join(", ")}`,
     `Subject: ${encodeHeader(email.subject)}`,
     `Date: ${new Date().toUTCString()}`,
     "MIME-Version: 1.0",
-    `Content-Type: multipart/alternative; boundary="${MIME_BOUNDARY}"`,
+    `Content-Type: ${contentType}`,
   ];
   if (replyTo) headers.splice(2, 0, `Reply-To: ${formatMailboxHeader(replyTo)}`);
   // Cloudflare 邮件彻底切到 Go 同语义 HTML+Text；纯文本只作为 multipart fallback 保留。
-  return `${headers.join("\r\n")}\r\n\r\n${composeAlternativeBody(email)}`;
+  return `${headers.join("\r\n")}\r\n\r\n${body}`;
 }
 
 /** SMTP DATA 阶段要求以额外点号转义正文行首点号，避免提前结束邮件体。 */

@@ -159,7 +159,7 @@ async function sendEmail(env: Env, settings: ApiAppSettings, message: Notificati
   const email = buildNotificationEmail(settings, message, { locale, ...(appUrl ? { appUrl } : {}) });
   const smtpConfig = notificationSmtpConfig(settings, locale);
   try {
-    await sendSmtpEmail(smtpConfig, { to, subject: email.subject, text: email.text, html: email.html }, locale);
+    await sendSmtpEmail(smtpConfig, { to, subject: email.subject, text: email.text, html: email.html, inlineImages: email.inlineImages }, locale);
   } catch (error) {
     const message = error instanceof Error ? redactUpstreamSecrets(error.message, [smtpConfig.password, smtpConfig.username]) : serverText(locale, "smtp.deliveryFailed");
     throw new NotificationChannelError(message, createUpstreamErrorDetails({

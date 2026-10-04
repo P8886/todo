@@ -129,19 +129,10 @@ function renderBrandLockup(data: EmailTemplateData): string {
 }
 
 function renderBrandMark(mark: EmailBrandMark, className: string): string {
-  // 邮件用 table/inline style 绘制 Todo 的折角文件与完成勾，避免外链图片被邮箱拦截。
   return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="${mark.size}" height="${mark.size}" class="${className}" bgcolor="${mark.background}" style="width:${mark.size}px; height:${mark.size}px; border-collapse:separate; border-spacing:0; background:${mark.background}; border:1px solid ${mark.border}; border-radius:${mark.radius}px;">
                                   <tr>
                                     <td align="center" valign="middle" style="padding:0; vertical-align:middle;">
-                                      <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="14" height="18" class="email-todo-document" style="width:14px; height:18px; border-collapse:separate; border-spacing:0; border:1.5px solid ${mark.foreground}; border-radius:2px;">
-                                        <tr>
-                                          <td style="height:4px; font-size:0; line-height:0;">&nbsp;</td>
-                                          <td width="4" style="width:4px; height:4px; border-left:1px solid ${mark.foreground}; border-bottom:1px solid ${mark.foreground}; font-size:0; line-height:0;">&nbsp;</td>
-                                        </tr>
-                                        <tr>
-                                          <td colspan="2" align="center" style="color:${mark.accent}; font-family:'Segoe UI Symbol',Arial,sans-serif; font-size:17px; font-weight:700; line-height:13px;">&#10003;</td>
-                                        </tr>
-                                      </table>
+                                      <img src="cid:todo-logo" alt="Todo" width="14" height="14" style="display:block; width:14px; height:14px; border:0;">
                                     </td>
                                   </tr>
                                 </table>`;
