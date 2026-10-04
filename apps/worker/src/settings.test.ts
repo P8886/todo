@@ -20,6 +20,7 @@ vi.mock("./auth", () => ({
 interface SettingsTestState {
   rows: Map<string, string>;
   inserts: string[];
+  notificationLocales: Map<string, string>;
 }
 
 function d1Result<T = unknown>(results: T[]): D1Result<T> {
@@ -30,6 +31,7 @@ function createEnv(initialSettings?: ApiAppSettings): { env: Env; state: Setting
   const state: SettingsTestState = {
     rows: new Map(initialSettings ? [[USER_ID, JSON.stringify(initialSettings)]] : []),
     inserts: [],
+    notificationLocales: new Map(),
   };
   return {
     env: {
@@ -97,6 +99,11 @@ class SettingsTestStatement {
   }
 
   async run(): Promise<D1Result> {
+    if (this.sql.includes("UPDATE settings SET notification_locale")) {
+      const [locale, userId] = this.values as [string, string, string];
+      this.state.notificationLocales.set(userId, locale);
+      return d1Result([]);
+    }
     if (this.sql.includes("INSERT INTO settings")) {
       const [userId, settingsJson] = this.values as [string, string, string, string];
       if (this.sql.includes("DO NOTHING")) {
@@ -141,6 +148,31 @@ describe("Cloudflare settings initialization", () => {
     });
   });
 
+  it("persists the browser language for automatic preference without changing the preference", async () => {
+    const { env, state } = createEnv(settingsWithLocalePreference("auto"));
+    const request = settingsRequest("GET", "en-US");
+    request.headers.set("accept-language", "zh-CN,zh;q=0.9,en;q=0.8");
+
+    await readSettings(request, env);
+
+    expect(state.notificationLocales.get(USER_ID)).toBe("zh-CN");
+    expect(JSON.parse(state.rows.get(USER_ID)!)).toMatchObject({ localePreference: "auto" });
+  });
+
+  it("updates notification language when changing explicit preference and returning to automatic", async () => {
+    const { env, state } = createEnv(settingsWithLocalePreference("auto"));
+    const english = settingsRequest("PUT", "zh-CN", { localePreference: "en-US" });
+    english.headers.set("accept-language", "zh-CN");
+    await updateSettings(english, env);
+    expect(state.notificationLocales.get(USER_ID)).toBe("en-US");
+
+    const automatic = settingsRequest("PUT", "en-US", { localePreference: "auto" });
+    automatic.headers.set("accept-language", "zh-CN");
+    await updateSettings(automatic, env);
+    expect(state.notificationLocales.get(USER_ID)).toBe("zh-CN");
+    expect(JSON.parse(state.rows.get(USER_ID)!)).toMatchObject({ localePreference: "auto" });
+  });
+
   it("creates missing settings with auto preference", async () => {
     const { env, state } = createEnv();
 
@@ -171,6 +203,7 @@ describe("Cloudflare settings initialization", () => {
     const state: SettingsTestState = {
       rows: new Map([[USER_ID, JSON.stringify(existing)]]),
       inserts: [],
+      notificationLocales: new Map(),
     };
     const env = {
       DB: new SettingsTestDB(state) as unknown as D1Database,
@@ -211,6 +244,7 @@ describe("Cloudflare settings initialization", () => {
     const state: SettingsTestState = {
       rows: new Map([[USER_ID, JSON.stringify({ monthlyBudget: "2333" })]]),
       inserts: [],
+      notificationLocales: new Map(),
     };
     const env = {
       DB: new SettingsTestDB(state) as unknown as D1Database,
@@ -231,6 +265,7 @@ describe("Cloudflare settings initialization", () => {
     const state: SettingsTestState = {
       rows: new Map([[USER_ID, JSON.stringify(existing)]]),
       inserts: [],
+      notificationLocales: new Map(),
     };
     const env = {
       DB: new SettingsTestDB(state) as unknown as D1Database,
@@ -255,6 +290,7 @@ describe("Cloudflare settings initialization", () => {
     const state: SettingsTestState = {
       rows: new Map([[USER_ID, JSON.stringify(existing)]]),
       inserts: [],
+      notificationLocales: new Map(),
     };
     const env = {
       DB: new SettingsTestDB(state) as unknown as D1Database,

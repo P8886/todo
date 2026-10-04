@@ -12,6 +12,7 @@ import { ensureSettings, getCustomConfig, getTelegramBotBinding, putCustomConfig
 import { HttpError, readJson, requestLocale, successJson } from "./http";
 import { requireAuth } from "./auth";
 import { serverText } from "./server-i18n";
+import { notificationLocaleForRequest, notificationLocaleStatement } from "./notification-locale";
 import { buildSubscriptionSchedulerRefreshStatements } from "./subscription-scheduler-state";
 import { buildCostSharingCollectionReminderMirrorStatements } from "./subscriptions";
 import type { Env } from "./types";
@@ -24,6 +25,8 @@ import type { Env } from "./types";
 export async function readSettings(request: Request, env: Env): Promise<Response> {
   const auth = await requireAuth(request, env);
   const settings = await ensureSettings(env, auth.user.id);
+  const locale = notificationLocaleForRequest(request, settings.localePreference);
+  await notificationLocaleStatement(env, auth.user.id, locale).run();
   return successJson(settingsResponse(settings));
 }
 
@@ -42,7 +45,10 @@ export async function updateSettings(request: Request, env: Env): Promise<Respon
   const withPublicPatch = mergeAppSettingsPatch(current, publicPatch);
   const next = applySettingsSecretUpdates(withPublicPatch, secretUpdates);
   await rejectInstalledTelegramBotSettingsChange(env, auth.user.id, current, next, locale);
-  const statements = [settingsUpsertStatement(env, auth.user.id, next)];
+  const statements = [
+    settingsUpsertStatement(env, auth.user.id, next),
+    notificationLocaleStatement(env, auth.user.id, notificationLocaleForRequest(request, next.localePreference)),
+  ];
   if (costSharingScheduleSettingsChanged(current, next)) {
     statements.push(...await buildCostSharingCollectionReminderMirrorStatements(env, auth.user.id, next));
   }

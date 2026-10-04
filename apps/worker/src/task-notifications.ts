@@ -1,6 +1,7 @@
 import type { NotificationEmailMessage } from "@renewlet/shared/email-template";
 import { getTaskReminderDecision, isTaskOccurrenceOnDate, taskLocalDate } from "@renewlet/shared/tasks";
-import { accountContentLocale, serverFormat, serverText } from "./server-i18n";
+import { serverFormat, serverText, type AppLocale } from "./server-i18n";
+import { accountNotificationLocale } from "./notification-locale";
 import { getSettings, TASK_COLUMNS } from "./db";
 import type { Env, TaskRow } from "./types";
 import { getTask, toTaskDefinition } from "./tasks";
@@ -74,7 +75,7 @@ async function processTaskReminder(env: Env, candidate: TaskRow, now: Date): Pro
   const latestRow = await getTask(env, candidate.user_id, candidate.id);
   const skipReason = await taskSkipReason(env, latestRow, candidate.user_id, decision.occurrenceDate, now);
   const settings = await getSettings(env, candidate.user_id);
-  const locale = accountContentLocale(settings.localePreference);
+  const locale = await accountNotificationLocale(env, candidate.user_id, settings.localePreference);
   const latestTask = latestRow ? toTaskDefinition(latestRow) : task;
   let message = taskNotificationMessage(latestTask.title, latestTask.reminderTime, decision.repeatIndex, now, latestTask.timezone, locale);
 
@@ -207,7 +208,7 @@ function taskNotificationMessage(
   repeatIndex: number,
   now: Date,
   timezone: string,
-  locale: ReturnType<typeof accountContentLocale>,
+  locale: AppLocale,
   unfinishedSubtasks: string[] = [],
 ): NotificationEmailMessage {
   return {

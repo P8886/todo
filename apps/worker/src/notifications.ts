@@ -31,7 +31,8 @@ import { renewAutoSubscriptionsForUserWithSettings } from "./subscription-renewa
 import { refreshCostSharingCollectionReminderMirrors } from "./subscriptions";
 import { advanceSubscriptionSchedulerDueState, getSubscriptionSchedulerState, listNotificationDueUsers } from "./subscription-scheduler-state";
 import { HttpError, ok, readOptionalJson, readJson, requestLocale, successJson, type AppLocale } from "./http";
-import { accountContentLocale, serverFormat, serverText } from "./server-i18n";
+import { serverFormat, serverText } from "./server-i18n";
+import { accountNotificationLocale } from "./notification-locale";
 import { requireAuth } from "./auth";
 import { notificationChannelErrorDetails } from "./notification-errors";
 import { sendChannel, sendChannels } from "./notification-channel-send";
@@ -248,8 +249,8 @@ async function runBounded<T>(items: T[], concurrency: number, task: (item: T) =>
 
 async function runScheduledForUser(env: Env, userId: string, now = new Date()): Promise<{ subscriptions: number; batches: number }> {
   const settings = await getSettings(env, userId);
-  // Cron 没有设备/请求上下文；明确账号偏好生效，auto 固定按英文生成正文和历史 locale。
-  const locale = accountContentLocale(settings.localePreference);
+  // Cron 使用明确账号偏好，或最近使用设备时保存的通知语言。
+  const locale = await accountNotificationLocale(env, userId, settings.localePreference);
   let repeatCandidatesForRefresh: ApiSubscription[] | undefined;
   let decision = getLocalScheduleDecision(now, settings.timezone, settings.notificationTimeLocal, NOTIFICATION_CRON_WINDOW_MINUTES, false);
   if (!decision.due) {

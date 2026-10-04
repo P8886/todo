@@ -69,6 +69,7 @@ async function handleFakeD1(
   handler: (query: FakeD1Query) => unknown | Promise<unknown>,
   state: FakeSchedulerState | undefined,
 ): Promise<unknown> {
+  if (query.method === "first" && query.sql.includes("SELECT notification_locale FROM settings")) return null;
   if (query.method === "first" && query.sql.includes("FROM subscription_scheduler_state")) {
     return {
       user_id: String(query.params[0] ?? "usr_due"),
@@ -428,7 +429,7 @@ describe("Cloudflare notifications", () => {
     expect(errorSpy).not.toHaveBeenCalled();
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body))).toMatchObject({
-      title: "Renewlet subscription reminder",
+      title: "Todo subscription reminder",
     });
     expect(finalizeParams?.[0]).toBe("failed");
     expect(finalizeParams?.[1]).toBe(1);

@@ -226,6 +226,27 @@ describe("Cloudflare task storage", () => {
     expect((await getTask(env, "user-b", "task-b"))?.id).toBe("task-b");
   });
 
+  it.each(["zh-CN", "en-US"] as const)("sends scheduled task channels only in the saved %s language", async (locale) => {
+    const database = migratedDatabase();
+    insertUser(database, "user-a");
+    insertTask(database, "task-a", "user-a");
+    const settings = createDefaultAppSettings();
+    settings.enabledChannels = ["email", "telegram"];
+    database.prepare("INSERT INTO settings (user_id, settings_json, notification_locale, created_at, updated_at) VALUES (?, ?, ?, ?, ?)")
+      .run("user-a", JSON.stringify(settings), locale, "2026-09-16T00:00:00Z", "2026-09-16T00:00:00Z");
+    channelMocks.sendChannels.mockResolvedValue({ attempted: ["email", "telegram"], succeeded: ["email", "telegram"], failed: [] });
+
+    await runScheduledTaskNotifications(envForDatabase(database), new Date("2026-09-16T10:00:30Z"));
+
+    expect(channelMocks.sendChannels).toHaveBeenCalledTimes(1);
+    const call = channelMocks.sendChannels.mock.calls[0]!;
+    expect(call[1]).toEqual(["email", "telegram"]);
+    expect(call[4]).toBe(locale);
+    expect(call[3].title).toBe(locale === "zh-CN" ? "待办提醒" : "Task reminder");
+    expect(call[3].content).toContain(locale === "zh-CN" ? "状态：尚未完成" : "Status: incomplete");
+    expect(call[3].content).not.toContain(locale === "zh-CN" ? "Status: incomplete" : "状态：尚未完成");
+  });
+
   it("skips a completed queued reminder before sending and keeps cron idempotent", async () => {
     const database = migratedDatabase();
     insertUser(database, "user-a");
