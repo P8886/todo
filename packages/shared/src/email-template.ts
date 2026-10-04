@@ -92,17 +92,6 @@ export interface EmailBrandMark {
   border: string;
   foreground: string;
   accent: string;
-  topWidth: number;
-  topHeight: number;
-  topRadius: number;
-  dotSize: number;
-  dotRadius: number;
-  gap: number;
-  rowGap: number;
-  bottomWidth: number;
-  bottomHeight: number;
-  bottomRadius: number;
-  bottomInset: number;
 }
 
 export interface EmailCopy {
@@ -395,17 +384,6 @@ function emailBrand(): EmailBrand {
       ...base,
       size: 28,
       radius: 7,
-      topWidth: 13,
-      topHeight: 4,
-      topRadius: 2,
-      dotSize: 4,
-      dotRadius: 2,
-      gap: 3,
-      rowGap: 6,
-      bottomWidth: 15,
-      bottomHeight: 3,
-      bottomRadius: 2,
-      bottomInset: 2,
     },
   };
 }

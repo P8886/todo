@@ -129,23 +129,17 @@ function renderBrandLockup(data: EmailTemplateData): string {
 }
 
 function renderBrandMark(mark: EmailBrandMark, className: string): string {
-  // 邮件品牌标识用 table/inline style 复刻真实图形，不走 SVG/IMG/CID，避免客户端拦截和远程请求泄露。
+  // 邮件用 table/inline style 绘制 Todo 的折角文件与完成勾，避免外链图片被邮箱拦截。
   return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="${mark.size}" height="${mark.size}" class="${className}" bgcolor="${mark.background}" style="width:${mark.size}px; height:${mark.size}px; border-collapse:separate; border-spacing:0; background:${mark.background}; border:1px solid ${mark.border}; border-radius:${mark.radius}px;">
                                   <tr>
                                     <td align="center" valign="middle" style="padding:0; vertical-align:middle;">
-                                      <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;">
+                                      <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="14" height="18" class="email-todo-document" style="width:14px; height:18px; border-collapse:separate; border-spacing:0; border:1.5px solid ${mark.foreground}; border-radius:2px;">
                                         <tr>
-                                          <td bgcolor="${mark.foreground}" style="width:${mark.topWidth}px; height:${mark.topHeight}px; border-radius:${mark.topRadius}px; background:${mark.foreground}; font-size:0; line-height:0;">&nbsp;</td>
-                                          <td style="width:${mark.gap}px; font-size:0; line-height:0;">&nbsp;</td>
-                                          <td bgcolor="${mark.accent}" style="width:${mark.dotSize}px; height:${mark.dotSize}px; border-radius:${mark.dotRadius}px; background:${mark.accent}; font-size:0; line-height:0;">&nbsp;</td>
+                                          <td style="height:4px; font-size:0; line-height:0;">&nbsp;</td>
+                                          <td width="4" style="width:4px; height:4px; border-left:1px solid ${mark.foreground}; border-bottom:1px solid ${mark.foreground}; font-size:0; line-height:0;">&nbsp;</td>
                                         </tr>
                                         <tr>
-                                          <td colspan="3" style="height:${mark.rowGap}px; font-size:0; line-height:0;">&nbsp;</td>
-                                        </tr>
-                                        <tr>
-                                          <td colspan="3" style="padding-left:${mark.bottomInset}px;">
-                                            <div style="width:${mark.bottomWidth}px; height:${mark.bottomHeight}px; border-radius:${mark.bottomRadius}px; background:${mark.accent}; font-size:0; line-height:0;">&nbsp;</div>
-                                          </td>
+                                          <td colspan="2" align="center" style="color:${mark.accent}; font-family:'Segoe UI Symbol',Arial,sans-serif; font-size:17px; font-weight:700; line-height:13px;">&#10003;</td>
                                         </tr>
                                       </table>
                                     </td>
