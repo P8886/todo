@@ -66,7 +66,7 @@ export function ImportFileDropZone({
             {file ? formatFileSize(file.size) : fileHintLabel}
           </span>
           <span className="mt-3 flex flex-wrap gap-1.5">
-            {["Renewlet ZIP", "Wallos JSON", "backup.zip", "wallos.db"].map((item) => (
+            {["Todo ZIP", "Wallos JSON", "backup.zip", "wallos.db"].map((item) => (
               <span key={item} className="rounded-full border border-border bg-background px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
                 {item}
               </span>

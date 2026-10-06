@@ -177,6 +177,24 @@ describe("useCloudBackupController provider drafts", () => {
     mocks.createSnapshotMutateAsync.mockResolvedValue([]);
   });
 
+  it("uses Todo prefixes for a new target before config loads", () => {
+    mocks.config = null;
+    mocks.configPending = true;
+    const onStableLayout = vi.fn();
+    const { result } = renderHook(() => useCloudBackupController(onStableLayout));
+    expect(result.current.form.webdavPath).toBe("todo");
+    expect(result.current.form.s3Prefix).toBe("todo");
+  });
+
+  it("uses Todo prefixes when no target has been saved", async () => {
+    mocks.config = { ...createConfig(), webdav: null, s3: null };
+    const onStableLayout = vi.fn();
+    const { result } = renderHook(() => useCloudBackupController(onStableLayout));
+    await waitFor(() => expect(result.current.isInitialLayoutReady).toBe(true));
+    expect(result.current.form.webdavPath).toBe("todo");
+    expect(result.current.form.s3Prefix).toBe("todo");
+  });
+
   it("reports stable layout only after initial config and draft synchronization", async () => {
     mocks.config = null;
     mocks.configPending = true;

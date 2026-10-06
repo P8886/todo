@@ -59,8 +59,8 @@ func (client *webDAVCloudBackupClient) Test(ctx context.Context) error {
 	if err := client.ensureDirectory(ctx); err != nil {
 		return err
 	}
-	name := ".renewlet-probe-" + randomHex(4) + ".txt"
-	content := []byte("renewlet-cloud-backup-probe")
+	name := ".todo-probe-" + randomHex(4) + ".txt"
+	content := []byte("todo-cloud-backup-probe")
 	if err := client.put(ctx, name, content); err != nil {
 		return err
 	}

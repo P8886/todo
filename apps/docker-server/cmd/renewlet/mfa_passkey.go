@@ -254,7 +254,7 @@ func newRequestWebAuthn(request *http.Request) (*webauthn.WebAuthn, error) {
 	// WebAuthn 的 origin/RP ID 必须来自浏览器实际访问的公开地址；反代头解析失败时让库校验失败关闭。
 	return webauthn.New(&webauthn.Config{
 		RPID:                  rpID,
-		RPDisplayName:         "Renewlet",
+		RPDisplayName:         "Todo",
 		RPOrigins:             []string{origin.String()},
 		AttestationPreference: protocol.PreferNoAttestation,
 		AuthenticatorSelection: protocol.AuthenticatorSelection{

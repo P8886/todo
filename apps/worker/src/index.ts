@@ -321,7 +321,7 @@ function health(): Response {
 
 function maintenanceResponse(): Response {
   return Response.json(
-    { error: { code: "MAINTENANCE_MODE", message: "Renewlet is temporarily unavailable during a database upgrade." } },
+    { error: { code: "MAINTENANCE_MODE", message: "Todo is temporarily unavailable during a database upgrade." } },
     {
       status: 503,
       headers: {

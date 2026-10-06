@@ -69,8 +69,8 @@ func newS3SDKClient(settings cloudBackupS3Settings, secret string, httpClient aw
 }
 
 func (client *s3CloudBackupClient) Test(ctx context.Context) error {
-	name := client.key(".renewlet-probe-" + randomHex(4) + ".txt")
-	content := []byte("renewlet-cloud-backup-probe")
+	name := client.key(".todo-probe-" + randomHex(4) + ".txt")
+	content := []byte("todo-cloud-backup-probe")
 	if err := client.putObject(ctx, name, content); err != nil {
 		return err
 	}

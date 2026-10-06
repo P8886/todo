@@ -166,7 +166,7 @@ func TestS3CloudBackupUsesExplicitSigningRegion(t *testing.T) {
 
 func TestS3CloudBackupTestIncludesListProbe(t *testing.T) {
 	var sawList bool
-	probeContent := "renewlet-cloud-backup-probe"
+	probeContent := "todo-cloud-backup-probe"
 	probeContentLength := strconv.Itoa(len(probeContent))
 	transport := cloudBackupRoundTripFunc(func(request *http.Request) (*http.Response, error) {
 		if strings.Contains(request.URL.RawQuery, "list-type=2") {

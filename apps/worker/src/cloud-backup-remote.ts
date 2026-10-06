@@ -85,8 +85,8 @@ export class WebDAVCloudBackupClient implements CloudBackupRemoteClient {
 
   async test(): Promise<void> {
     await this.ensureDirectory();
-    const name = `.renewlet-probe-${randomHex(4)}.txt`;
-    const content = textEncoder.encode("renewlet-cloud-backup-probe");
+    const name = `.todo-probe-${randomHex(4)}.txt`;
+    const content = textEncoder.encode("todo-cloud-backup-probe");
     await this.put(name, content, "text/plain");
     try {
       const got = await this.get(name);
@@ -232,8 +232,8 @@ export class S3CloudBackupClient implements CloudBackupRemoteClient {
   }
 
   async test(): Promise<void> {
-    const key = this.key(`.renewlet-probe-${randomHex(4)}.txt`);
-    const content = textEncoder.encode("renewlet-cloud-backup-probe");
+    const key = this.key(`.todo-probe-${randomHex(4)}.txt`);
+    const content = textEncoder.encode("todo-cloud-backup-probe");
     await this.putObject(key, content);
     try {
       const head = await this.headObject(key);
@@ -629,7 +629,7 @@ function manifestName(id: string): string {
 }
 
 export function snapshotId(date: Date): string {
-  return `renewlet-export-v1-${formatSnapshotDate(date)}-${randomHex(4)}`;
+  return `todo-export-v1-${formatSnapshotDate(date)}-${randomHex(4)}`;
 }
 
 function formatSnapshotDate(date: Date): string {
@@ -661,8 +661,8 @@ function contentTypeForS3Key(key: string): string {
 }
 
 export function sanitizeDownloadFilename(filename: string): string {
-  const base = filename.split("/").pop()?.trim().replaceAll("\"", "") || "renewlet-export-v1.zip";
-  return base || "renewlet-export-v1.zip";
+  const base = filename.split("/").pop()?.trim().replaceAll("\"", "") || "todo-export-v1.zip";
+  return base || "todo-export-v1.zip";
 }
 
 function textDecoder(data: Uint8Array): string {
