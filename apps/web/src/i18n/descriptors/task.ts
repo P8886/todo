@@ -90,6 +90,8 @@ export const messages = [
   msg({ id: "tasks.completedAt", message: "{time} 完成" }),
   msg({ id: "tasks.nextOccurrence", message: "下次：{date}" }),
   msg({ id: "tasks.nextReminderInMinutes", message: "距离设定提醒还有 {minutes} 分钟" }),
+  msg({ id: "tasks.nextReminderInHoursMinutes", message: "距离设定提醒还有 {hours} 小时 {minutes} 分钟" }),
+  msg({ id: "tasks.nextRepeatReminderInHoursMinutes", message: "距离下次重复提醒还有 {hours} 小时 {minutes} 分钟" }),
   msg({ id: "tasks.reminderDueNow", message: "已到提醒时间" }),
   msg({ id: "tasks.thisWeek", message: "本周" }),
   msg({ id: "tasks.thisMonth", message: "本月" }),

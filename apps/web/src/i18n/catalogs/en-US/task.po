@@ -526,3 +526,11 @@ msgstr "The backup exceeds the size limit"
 #. js-lingui-explicit-id
 msgid "taskData.missingData"
 msgstr "The backup is missing data.json"
+
+#. js-lingui-explicit-id
+msgid "tasks.nextReminderInHoursMinutes"
+msgstr "Scheduled reminder in {hours} hr {minutes} min"
+
+#. js-lingui-explicit-id
+msgid "tasks.nextRepeatReminderInHoursMinutes"
+msgstr "Next repeat reminder in {hours} hr {minutes} min"

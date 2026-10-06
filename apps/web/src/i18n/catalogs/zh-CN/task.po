@@ -526,3 +526,11 @@ msgstr "备份文件超过大小限制"
 #. js-lingui-explicit-id
 msgid "taskData.missingData"
 msgstr "备份缺少 data.json"
+
+#. js-lingui-explicit-id
+msgid "tasks.nextReminderInHoursMinutes"
+msgstr "距离设定提醒还有 {hours} 小时 {minutes} 分钟"
+
+#. js-lingui-explicit-id
+msgid "tasks.nextRepeatReminderInHoursMinutes"
+msgstr "距离下次重复提醒还有 {hours} 小时 {minutes} 分钟"

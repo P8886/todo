@@ -54,6 +54,18 @@ export function TaskListCard({ task, occurrence, todayOccurrence, completedOccur
   }, [statusOccurrence, task.enabled, task.timezone]);
   const isOverdue = statusOccurrence ? isTaskOverdue(task, statusOccurrence, now) : false;
   const reminderMinutes = occurrence ? minutesUntilReminder(task, occurrence, now) : null;
+  let reminderText: string | null = null;
+  if (reminderMinutes !== null) {
+    if (reminderMinutes === 0) {
+      reminderText = t("tasks.reminderDueNow");
+    } else if (reminderMinutes > 60) {
+      const hours = Math.floor(reminderMinutes / 60);
+      const minutes = reminderMinutes % 60;
+      reminderText = t(isOverdue ? "tasks.nextRepeatReminderInHoursMinutes" : "tasks.nextReminderInHoursMinutes", { hours, minutes });
+    } else {
+      reminderText = t(isOverdue ? "tasks.nextRepeatReminderInMinutes" : "tasks.nextReminderInMinutes", { minutes: reminderMinutes });
+    }
+  }
   return (
     <article className={cn("rounded-xl border border-border bg-card p-4 shadow-card", isOverdue && "border-warning/50 bg-warning/5", !task.enabled && "opacity-65")}>
       <div className="flex items-start gap-3">
@@ -79,9 +91,7 @@ export function TaskListCard({ task, occurrence, todayOccurrence, completedOccur
             {task.repeatReminderEnabled ? <span>{t("tasks.repeatEveryMinutes", { minutes: task.repeatReminderIntervalMinutes })}</span> : null}
             {reminderMinutes !== null ? (
               <span className="font-medium text-primary">
-                {reminderMinutes === 0
-                  ? t("tasks.reminderDueNow")
-                  : t(isOverdue ? "tasks.nextRepeatReminderInMinutes" : "tasks.nextReminderInMinutes", { minutes: reminderMinutes })}
+                {reminderText}
               </span>
             ) : null}
             {occurrence?.completedAt ? <span>{t("tasks.completedAt", { time: new Date(occurrence.completedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) })}</span> : null}
