@@ -88,6 +88,11 @@ export function I18nProvider({ children }: { children: ReactNode }) {
   const [initialLocale] = useState(getInitialLocale);
   const [localeState, setLocaleState] = useState(() => ({ locale: initialLocale, catalogVersion: 0 }));
   const catalogRequestRef = useRef(0);
+  const initialUserId = getProductCurrentUserId();
+  const sessionLocaleRef = useRef({
+    userId: initialUserId,
+    projection: readAccountLocaleProjection(initialUserId),
+  });
 
   useEffect(() => {
     applyDocumentLocale(initialLocale);
@@ -123,6 +128,8 @@ export function I18nProvider({ children }: { children: ReactNode }) {
           } else if (ownerUserId) {
             writeAccountLocaleProjection(ownerUserId, preference);
           }
+          const userId = getProductCurrentUserId();
+          sessionLocaleRef.current = { userId, projection: readAccountLocaleProjection(userId) };
         }
       })
       .catch((error: unknown) => {
@@ -148,6 +155,10 @@ export function I18nProvider({ children }: { children: ReactNode }) {
   useEffect(() => subscribeProductSession(() => {
     const userId = getProductCurrentUserId();
     const projection = readAccountLocaleProjection(userId);
+    const previous = sessionLocaleRef.current;
+    // 同账号的会话续期不代表语言选择改变，不能覆盖设置页尚未保存的语言预览。
+    if (userId === previous.userId && projection === previous.projection) return;
+    sessionLocaleRef.current = { userId, projection };
     requestLocale(projection ?? detectBrowserLocale(), projection ?? "auto", "session", userId);
   }), [requestLocale]);
 

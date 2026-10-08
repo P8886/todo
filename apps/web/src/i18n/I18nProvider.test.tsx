@@ -159,6 +159,52 @@ describe("I18nProvider locale sources", () => {
     expect(storedProjection()).toEqual({ version: 1, userId: "user-1", locale: "zh-CN" });
   });
 
+  it("keeps the preview language when the same account session is refreshed", async () => {
+    mocks.settings = { localePreference: "auto" };
+    stubNavigatorLanguages(["zh-CN"]);
+    signIn();
+    const { result } = renderHook(() => useI18n(), { wrapper: createWrapper() });
+    await waitFor(() => expect(mocks.activateLoadedLocale).toHaveBeenCalled());
+
+    act(() => result.current.previewLocalePreference("en-US"));
+    await waitFor(() => expect(result.current.locale).toBe("en-US"));
+    await act(async () => signIn());
+    expect(result.current.locale).toBe("en-US");
+
+    act(() => result.current.commitLocalePreference("en-US"));
+    await waitFor(() => expect(storedProjection()).toEqual({ version: 1, userId: "user-1", locale: "en-US" }));
+    act(() => result.current.previewLocalePreference("zh-CN"));
+    await waitFor(() => expect(result.current.locale).toBe("zh-CN"));
+    await act(async () => signIn());
+    expect(result.current.locale).toBe("zh-CN");
+  });
+
+  it("keeps an in-flight language switch when the same account session is refreshed", async () => {
+    mocks.settings = { localePreference: "auto" };
+    stubNavigatorLanguages(["zh-CN"]);
+    signIn();
+    const { result } = renderHook(() => useI18n(), { wrapper: createWrapper() });
+    await waitFor(() => expect(mocks.activateLoadedLocale).toHaveBeenCalled());
+    const english = deferred<Record<string, never>>();
+    mocks.loadLocaleCatalog.mockImplementation((locale: Locale) => locale === "en-US" ? english.promise : Promise.resolve({}));
+    act(() => result.current.previewLocalePreference("en-US"));
+    await act(async () => { signIn(); english.resolve({}); });
+    expect(result.current.locale).toBe("en-US");
+  });
+
+  it("still follows explicit language changes from another tab", async () => {
+    mocks.settings = { localePreference: "auto" };
+    stubNavigatorLanguages(["zh-CN"]);
+    signIn();
+    const { result } = renderHook(() => useI18n(), { wrapper: createWrapper() });
+    await waitFor(() => expect(mocks.activateLoadedLocale).toHaveBeenCalled());
+    act(() => {
+      writeAccountLocaleProjection("user-1", "en-US");
+      window.dispatchEvent(new StorageEvent("storage", { key: ACCOUNT_LOCALE_PROJECTION_KEY }));
+    });
+    await waitFor(() => expect(result.current.locale).toBe("en-US"));
+  });
+
   it("restores the saved account preference and its first-paint cache", async () => {
     mocks.settings = { localePreference: "en-US" };
     stubNavigatorLanguages(["en-US"]);

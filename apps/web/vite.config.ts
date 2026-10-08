@@ -141,6 +141,8 @@ export default defineConfig(async ({ command, mode }) => {
     },
     build: {
       target: "es2022",
+      // 保留旧版本的哈希资源，避免已打开的页面在发布后无法加载语言包和懒加载模块。
+      emptyOutDir: false,
       manifest: true,
       rolldownOptions: {
         output: {
