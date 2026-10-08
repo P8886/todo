@@ -222,7 +222,7 @@ func buildTaskNotification(task taskAPI, repeatIndex int, now time.Time, locale 
 		}
 	}
 	return notificationMessage{
-		Title: serverText(locale, titleKey),
+		Title: serverText(locale, titleKey) + "-" + task.Title,
 		Content: strings.Join(content, "\n"),
 		Timestamp:  formatNotificationTime(now, task.Timezone),
 		Items:      []notificationContentItem{},

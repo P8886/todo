@@ -213,7 +213,7 @@ function taskNotificationMessage(
 ): NotificationEmailMessage {
   return {
     kind: "task",
-    title: serverText(locale, repeatIndex > 0 ? "task.notification.repeatTitle" : "task.notification.title"),
+    title: `${serverText(locale, repeatIndex > 0 ? "task.notification.repeatTitle" : "task.notification.title")}-${title}`,
     content: [
       title,
       "",

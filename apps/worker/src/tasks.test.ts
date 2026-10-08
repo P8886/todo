@@ -242,7 +242,7 @@ describe("Cloudflare task storage", () => {
     const call = channelMocks.sendChannels.mock.calls[0]!;
     expect(call[1]).toEqual(["email", "telegram"]);
     expect(call[4]).toBe(locale);
-    expect(call[3].title).toBe(locale === "zh-CN" ? "待办提醒" : "Task reminder");
+    expect(call[3].title).toBe(locale === "zh-CN" ? "待办提醒-Submit report" : "Task reminder-Submit report");
     expect(call[3].content).toContain(locale === "zh-CN" ? "状态：尚未完成" : "Status: incomplete");
     expect(call[3].content).not.toContain(locale === "zh-CN" ? "Status: incomplete" : "状态：尚未完成");
   });
