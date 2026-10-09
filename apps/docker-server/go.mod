@@ -3,6 +3,7 @@ module github.com/zhiyingzzhou/renewlet/apps/docker-server
 go 1.26.6
 
 require (
+	github.com/6tail/lunar-go v1.4.6
 	github.com/arran4/golang-ical v0.3.5
 	github.com/aws/aws-sdk-go-v2 v1.42.0
 	github.com/aws/aws-sdk-go-v2/credentials v1.19.23

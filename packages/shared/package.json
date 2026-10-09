@@ -50,6 +50,7 @@
     "./subscription-billing": "./src/subscription-billing.ts",
     "./subscription-renewal": "./src/subscription-renewal.ts",
     "./tasks": "./src/tasks.ts",
+    "./lunar-tasks": "./src/lunar-tasks.ts",
     "./workday-calendar": "./src/workday-calendar.ts",
     "./settings-normalization": "./src/settings-normalization.ts",
     "./settings-defaults": "./src/settings-defaults.ts",
@@ -63,6 +64,7 @@
   "dependencies": {
     "@js-temporal/polyfill": "^0.5.1",
     "ical-generator": "11.1.0",
+    "lunar-typescript": "1.8.6",
     "zod": "^4.4.3"
   },
   "devDependencies": {

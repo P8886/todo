@@ -7,9 +7,10 @@ const mocks = vi.hoisted(() => ({
   complete: vi.fn(),
   completions: [] as ApiTaskCompletion[],
   notice: vi.fn(),
+  showLunarCalendar: false,
 }));
 vi.mock("@/components/ui/sonner", () => ({ toast: { info: mocks.notice, error: vi.fn() } }));
-vi.mock("@/hooks/use-settings", () => ({ useSettings: () => ({ data: { timezone: "Asia/Shanghai" } }) }));
+vi.mock("@/hooks/use-settings", () => ({ useSettings: () => ({ data: { timezone: "Asia/Shanghai", showLunarCalendar: mocks.showLunarCalendar } }) }));
 vi.mock("@/hooks/use-zoned-today", () => ({ useZonedToday: () => "2026-09-27" }));
 vi.mock("@/hooks/use-tasks", () => ({
   useTaskCompletions: () => ({ data: mocks.completions, isPending: false, isError: false }),
@@ -31,6 +32,58 @@ describe("TaskFormDialog", () => {
     mocks.complete.mockReset().mockResolvedValue(undefined);
     mocks.notice.mockReset();
     mocks.completions = [];
+    mocks.showLunarCalendar = false;
+  });
+
+  it("keeps the lunar switch off by default and hides it when lunar display is disabled", () => {
+    const view = render(<TaskFormDialog open onOpenChange={vi.fn()} task={null} submitting={false} onSubmit={vi.fn()} />);
+    fireEvent.change(screen.getByLabelText("重复"), { target: { value: "monthly" } });
+    expect(screen.queryByRole("switch", { name: "农历" })).not.toBeInTheDocument();
+    mocks.showLunarCalendar = true;
+    view.rerender(<TaskFormDialog open onOpenChange={vi.fn()} task={null} submitting={false} onSubmit={vi.fn()} />);
+    expect(screen.getByRole("switch", { name: "农历" })).not.toBeChecked();
+    expect(screen.getByRole("checkbox", { name: "31 日" })).toBeInTheDocument();
+  });
+
+  it("asks for and saves a monthly missing-date policy, then restores it in the editor", async () => {
+    mocks.showLunarCalendar = true;
+    const onSubmit = vi.fn<(body: TaskCreateBody) => Promise<void>>().mockResolvedValue(undefined);
+    const view = render(<TaskFormDialog open onOpenChange={vi.fn()} task={null} submitting={false} onSubmit={onSubmit} />);
+    fireEvent.change(screen.getByLabelText("标题"), { target: { value: "Lunar month end" } });
+    fireEvent.change(screen.getByLabelText("重复"), { target: { value: "monthly" } });
+    fireEvent.click(screen.getByRole("switch", { name: "农历" }));
+    expect(screen.queryByRole("checkbox", { name: "31 日" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("checkbox", { name: "三十" }));
+    fireEvent.click(screen.getByRole("button", { name: "保存" }));
+    expect(screen.getByText("遇到不存在的农历日期")).toBeInTheDocument();
+    expect(onSubmit).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: /^改到最近日期/ }));
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({
+      recurrenceConfig: { weekdays: [], calendar: "lunar", monthDays: [30], missingDatePolicy: "nearest" },
+    })));
+    const body = onSubmit.mock.calls[0]![0];
+    view.rerender(<TaskFormDialog open onOpenChange={vi.fn()} task={{ ...task, ...body, notes: undefined }} submitting={false} onSubmit={onSubmit} />);
+    expect(screen.getByRole("switch", { name: "农历" })).toBeChecked();
+    expect(screen.getByRole("checkbox", { name: "三十" })).toBeChecked();
+    expect(screen.getByText("日期不存在时：改到最近日期")).toBeInTheDocument();
+  });
+
+  it("uses lunar year dropdowns and preserves a selected leap-month rule", async () => {
+    mocks.showLunarCalendar = true;
+    const onSubmit = vi.fn<(body: TaskCreateBody) => Promise<void>>().mockResolvedValue(undefined);
+    render(<TaskFormDialog open onOpenChange={vi.fn()} task={null} submitting={false} onSubmit={onSubmit} />);
+    fireEvent.change(screen.getByLabelText("标题"), { target: { value: "Leap birthday" } });
+    fireEvent.change(screen.getByLabelText("重复"), { target: { value: "yearly" } });
+    fireEvent.click(screen.getByRole("switch", { name: "农历" }));
+    fireEvent.change(screen.getByLabelText("月份"), { target: { value: "-6" } });
+    fireEvent.change(screen.getByLabelText("日期"), { target: { value: "1" } });
+    fireEvent.click(screen.getByRole("button", { name: "添加日期" }));
+    expect(screen.getByText("闰六月 初一 ×")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "保存" }));
+    fireEvent.click(screen.getByRole("button", { name: /^跳过本次/ }));
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({
+      recurrenceConfig: { weekdays: [], calendar: "lunar", yearDates: ["06L-01"], missingDatePolicy: "skip" },
+    })));
   });
 
   it("explains the last-day fallback when monthly repetition starts on the 31st", () => {

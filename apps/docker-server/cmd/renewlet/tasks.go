@@ -21,6 +21,8 @@ const (
 )
 
 type taskRecurrenceConfig struct {
+	Calendar          string `json:"calendar,omitempty"`
+	MissingDatePolicy string `json:"missingDatePolicy,omitempty"`
 	Weekdays  []int    `json:"weekdays"`
 	MonthDays []int    `json:"monthDays,omitempty"`
 	YearDates []string `json:"yearDates,omitempty"`
@@ -349,6 +351,9 @@ func validateTaskRecord(record *core.Record) error {
 		return errors.New("TASK_RECURRENCE_INVALID")
 	}
 	config := taskRecurrenceConfigFromRecord(record)
+	if !validLunarTaskRule(recurrenceType, config) {
+		return errors.New("TASK_LUNAR_RULE_INVALID")
+	}
 	if recurrenceType == "custom-weekly" && len(config.Weekdays) == 0 {
 		return errors.New("TASK_WEEKDAYS_REQUIRED")
 	}
@@ -448,27 +453,32 @@ func normalizeTaskRecurrenceConfig(config taskRecurrenceConfig) taskRecurrenceCo
 	seenYearDates := map[string]bool{}
 	yearDates := make([]string, 0, len(config.YearDates))
 	for _, date := range config.YearDates {
-		if !isValidDateOnly("2000-"+date) || seenYearDates[date] {
+		if !validTaskYearDate(date, config.Calendar == "lunar") || seenYearDates[date] {
 			continue
 		}
 		seenYearDates[date] = true
 		yearDates = append(yearDates, date)
 	}
 	sort.Strings(yearDates)
-	return taskRecurrenceConfig{Weekdays: weekdays, MonthDays: monthDays, YearDates: yearDates}
+	return taskRecurrenceConfig{Weekdays: weekdays, MonthDays: monthDays, YearDates: yearDates, Calendar: config.Calendar, MissingDatePolicy: config.MissingDatePolicy}
 }
 
 func validateTaskMultiDates(config taskRecurrenceConfig) error {
+	if config.Calendar != "" && config.Calendar != "lunar" || config.MissingDatePolicy != "" && config.MissingDatePolicy != "skip" && config.MissingDatePolicy != "nearest" {
+		return errors.New("TASK_LUNAR_RULE_INVALID")
+	}
+	maxDay := 31
+	if config.Calendar == "lunar" { maxDay = 30 }
 	monthDays := map[int]bool{}
 	for _, day := range config.MonthDays {
-		if day < 1 || day > 31 || monthDays[day] {
+		if day < 1 || day > maxDay || monthDays[day] {
 			return errors.New("TASK_MONTH_DAYS_INVALID")
 		}
 		monthDays[day] = true
 	}
 	yearDates := map[string]bool{}
 	for _, date := range config.YearDates {
-		if !isValidDateOnly("2000-"+date) || yearDates[date] {
+		if !validTaskYearDate(date, config.Calendar == "lunar") || yearDates[date] {
 			return errors.New("TASK_YEAR_DATES_INVALID")
 		}
 		yearDates[date] = true
@@ -496,6 +506,9 @@ func isTaskOccurrenceOnDate(task taskAPI, date string) bool {
 	start, err := time.Parse("2006-01-02", task.StartDate)
 	if err != nil {
 		return false
+	}
+	if task.RecurrenceConfig.Calendar == "lunar" && (task.RecurrenceType == "monthly" || task.RecurrenceType == "yearly") {
+		return isLunarTaskOccurrence(task, current, start)
 	}
 	weekday := int(current.Weekday())
 	if weekday == 0 {
@@ -556,6 +569,9 @@ func isTaskOccurrenceOnDate(task taskAPI, date string) bool {
 }
 
 func nextTaskOccurrenceDate(task taskAPI, fromDate string, inclusive bool) string {
+	if task.RecurrenceConfig.Calendar == "lunar" && (task.RecurrenceType == "monthly" || task.RecurrenceType == "yearly") {
+		return nextLunarTaskOccurrenceDate(task, fromDate, inclusive)
+	}
 	cursor := fromDate
 	if !inclusive {
 		cursor = addDateOnly(cursor, 1)

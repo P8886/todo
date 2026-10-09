@@ -9,12 +9,26 @@ export const TASK_REPEAT_REMINDER_MAX_MINUTES = 1_440;
 
 const dateOnlySchema = z.string().refine(isValidDateOnly, "Invalid date");
 const localTimeSchema = z.string().refine(isValidLocalTime, "Invalid local time");
-const yearDateSchema = z.string().regex(/^\d{2}-\d{2}$/).refine((value) => isValidDateOnly(`2000-${value}`), "Invalid month/day");
+const yearDateSchema = z.string().regex(/^\d{2}L?-\d{2}$/);
 const recurrenceConfigSchema = z.object({
+  calendar: z.literal("lunar").optional(),
+  missingDatePolicy: z.enum(["skip", "nearest"]).optional(),
   weekdays: z.array(z.number().int().min(1).max(7)).max(7).refine((values) => new Set(values).size === values.length),
   monthDays: z.array(z.number().int().min(1).max(31)).max(31).refine((values) => new Set(values).size === values.length).optional(),
   yearDates: z.array(yearDateSchema).max(366).refine((values) => new Set(values).size === values.length).optional(),
-}).strict();
+}).strict().superRefine((config, context) => {
+  const maxDay = config.calendar === "lunar" ? 30 : 31;
+  if (config.monthDays?.some((day) => day > maxDay)) {
+    context.addIssue({ code: "custom", message: "Invalid month day", path: ["monthDays"] });
+  }
+  for (const value of config.yearDates ?? []) {
+    const [month, day] = value.split("-");
+    const valid = config.calendar === "lunar"
+      ? Number.parseInt(month!, 10) >= 1 && Number.parseInt(month!, 10) <= 12 && Number(day) >= 1 && Number(day) <= 30
+      : isValidDateOnly(`2000-${value}`);
+    if (!valid) context.addIssue({ code: "custom", message: "Invalid month/day", path: ["yearDates"] });
+  }
+});
 
 export const taskSubtaskSchema = z.object({
   id: z.string().min(1).max(256),
@@ -44,14 +58,24 @@ function taskDatesAreValid(value: { startDate?: string | undefined; endDate?: st
 
 function taskRecurrenceConfigIsValid(value: {
   recurrenceType?: TaskRecurrenceType | undefined;
-  recurrenceConfig?: { weekdays: number[] } | undefined;
+  recurrenceConfig?: z.infer<typeof recurrenceConfigSchema> | undefined;
 }): boolean {
-  return value.recurrenceType !== "custom-weekly" || Boolean(value.recurrenceConfig?.weekdays.length);
+  const config = value.recurrenceConfig;
+  if (value.recurrenceType === "custom-weekly" && !config?.weekdays.length) return false;
+  if (config?.calendar !== "lunar") return true;
+  if (value.recurrenceType !== "monthly" && value.recurrenceType !== "yearly") return false;
+  if (config.missingDatePolicy !== undefined) return true;
+  if (value.recurrenceType === "monthly" && config.monthDays?.length) return !config.monthDays.includes(30);
+  if (value.recurrenceType === "yearly" && config.yearDates?.length) {
+    return !config.yearDates.some((date) => date.endsWith("-30") || date.includes("L"));
+  }
+  // 农历任务保存明确的月日；没有月日的直接 API 请求必须提供缺失日期策略。
+  return false;
 }
 
 export const taskCreateBodySchema = z.object({ ...taskWriteShape, showInCalendar: z.boolean().default(true), subtasks: taskSubtasksSchema.default([]) }).strict()
   .refine(taskDatesAreValid, { path: ["endDate"], message: "End date must not be before start date" })
-  .refine(taskRecurrenceConfigIsValid, { path: ["recurrenceConfig", "weekdays"], message: "Select at least one weekday" });
+  .refine(taskRecurrenceConfigIsValid, { path: ["recurrenceConfig"], message: "Invalid recurrence or missing date policy" });
 
 export const taskUpdateBodySchema = z.object(taskWriteShape).strict().partial()
   .refine((value) => Object.keys(value).length > 0, "Empty payload")

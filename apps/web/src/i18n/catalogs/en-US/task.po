@@ -534,3 +534,55 @@ msgstr "Scheduled reminder in {hours} hr {minutes} min"
 #. js-lingui-explicit-id
 msgid "tasks.nextRepeatReminderInHoursMinutes"
 msgstr "Next repeat reminder in {hours} hr {minutes} min"
+
+#. js-lingui-explicit-id
+msgid "tasks.lunar"
+msgstr "Lunar"
+
+#. js-lingui-explicit-id
+msgid "tasks.lunarDescription"
+msgstr "Repeat using Chinese lunar dates"
+
+#. js-lingui-explicit-id
+msgid "tasks.lunarDay"
+msgstr "Day {day}"
+
+#. js-lingui-explicit-id
+msgid "tasks.lunarMonth"
+msgstr "Month {month}"
+
+#. js-lingui-explicit-id
+msgid "tasks.lunarLeapMonth"
+msgstr "Leap {month}"
+
+#. js-lingui-explicit-id
+msgid "tasks.lunarPolicy"
+msgstr "Missing dates: {policy}"
+
+#. js-lingui-explicit-id
+msgid "tasks.lunarMissingTitle"
+msgstr "When a lunar date does not exist"
+
+#. js-lingui-explicit-id
+msgid "tasks.lunarMissingDescription"
+msgstr "Some lunar months have no day 30, and leap months do not occur every year. How should reminders be handled?"
+
+#. js-lingui-explicit-id
+msgid "tasks.lunarSkip"
+msgstr "Skip this occurrence"
+
+#. js-lingui-explicit-id
+msgid "tasks.lunarSkipDescription"
+msgstr "Do not remind for this occurrence; wait for the next matching cycle."
+
+#. js-lingui-explicit-id
+msgid "tasks.lunarNearest"
+msgstr "Use the nearest date"
+
+#. js-lingui-explicit-id
+msgid "tasks.lunarNearestDescription"
+msgstr "Use day 29 if day 30 is missing; use the regular month of the same name if the leap month is missing."
+
+#. js-lingui-explicit-id
+msgid "tasks.lunarBack"
+msgstr "Back to edit dates"

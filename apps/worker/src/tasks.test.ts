@@ -106,6 +106,32 @@ function insertTask(database: DatabaseSync, id: string, userId: string): void {
 }
 
 describe("Cloudflare task storage", () => {
+  it("uses the saved lunar rule for cron and stops repeats after occurrence completion", async () => {
+    const database = migratedDatabase();
+    insertUser(database, "user-a");
+    insertTask(database, "task-a", "user-a");
+    const config = { weekdays: [], calendar: "lunar", monthDays: [30], missingDatePolicy: "nearest" };
+    database.prepare("UPDATE tasks SET start_date = '2026-01-01', recurrence_type = 'monthly', recurrence_config_json = ?")
+      .run(JSON.stringify(config));
+    const settings = createDefaultAppSettings();
+    settings.enabledChannels = ["email"];
+    database.prepare("INSERT INTO settings (user_id, settings_json, notification_locale, created_at, updated_at) VALUES (?, ?, ?, ?, ?)")
+      .run("user-a", JSON.stringify(settings), "zh-CN", "2026-01-01T00:00:00Z", "2026-01-01T00:00:00Z");
+    channelMocks.sendChannels.mockResolvedValue({ attempted: ["email"], succeeded: ["email"], failed: [] });
+    const env = envForDatabase(database);
+    await runScheduledTaskNotifications(env, new Date("2026-04-16T10:00:30Z"));
+    expect(channelMocks.sendChannels).toHaveBeenCalledTimes(1);
+    expect(toApiTask((await getTask(env, "user-a", "task-a"))!).recurrenceConfig).toEqual(config);
+    database.prepare("INSERT INTO task_completions (id, task_id, user_id, occurrence_date, completed_at, created_at) VALUES (?, ?, ?, ?, ?, ?)")
+      .run("done-lunar", "task-a", "user-a", "2026-04-16", "2026-04-16T10:10:00Z", "2026-04-16T10:10:00Z");
+    await runScheduledTaskNotifications(env, new Date("2026-04-16T10:30:30Z"));
+    expect(channelMocks.sendChannels).toHaveBeenCalledTimes(1);
+    database.prepare("DELETE FROM task_completions").run();
+    database.prepare("DELETE FROM notification_jobs").run();
+    database.prepare("UPDATE tasks SET recurrence_config_json = ?").run(JSON.stringify({ ...config, missingDatePolicy: "skip" }));
+    await runScheduledTaskNotifications(env, new Date("2026-04-16T10:00:30Z"));
+    expect(channelMocks.sendChannels).toHaveBeenCalledTimes(1);
+  });
   it("preserves completions and accepts a one-minute repeat interval after migration", () => {
     const database = migratedDatabase("0042_tasks.sql");
     insertUser(database, "user-a");

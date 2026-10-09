@@ -1,6 +1,7 @@
 import { Temporal } from "@js-temporal/polyfill";
 import type { ApiTask } from "./schemas/tasks";
 import { isChinaWorkday } from "./workday-calendar";
+import { isLunarTaskOccurrence, nextLunarTaskOccurrenceDate } from "./lunar-tasks";
 
 const taskDateFormatters = new Map<string, Intl.DateTimeFormat>();
 const taskScheduleInstants = new Map<string, string>();
@@ -44,6 +45,9 @@ export function isTaskOccurrenceOnDate(task: TaskScheduleInput, date: string): b
   if (date < task.startDate || task.endDate && date > task.endDate) return false;
   if (task.recurrenceType === "none") return date === task.startDate;
   if (task.recurrenceType === "daily") return true;
+  if (task.recurrenceConfig.calendar === "lunar" && (task.recurrenceType === "monthly" || task.recurrenceType === "yearly")) {
+    return isLunarTaskOccurrence(task, date);
+  }
   const current = Temporal.PlainDate.from(date);
   const start = Temporal.PlainDate.from(task.startDate);
   switch (task.recurrenceType) {
@@ -78,6 +82,9 @@ export function nextTaskOccurrenceDate(
   fromDate: string,
   inclusive = true,
 ): string | null {
+  if (task.recurrenceConfig.calendar === "lunar" && (task.recurrenceType === "monthly" || task.recurrenceType === "yearly")) {
+    return nextLunarTaskOccurrenceDate(task, fromDate, inclusive);
+  }
   let cursor = Temporal.PlainDate.from(fromDate);
   if (!inclusive) cursor = cursor.add({ days: 1 });
   const start = Temporal.PlainDate.from(task.startDate);

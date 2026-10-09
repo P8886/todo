@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import type { ApiTask, ApiTaskOccurrence, TaskCreateBody, TaskRecurrenceType, TaskSubtask } from "@renewlet/shared/schemas/tasks";
 import { isTaskOccurrenceOnDate } from "@renewlet/shared/tasks";
+import { lunarDateParts, lunarYearDate } from "@renewlet/shared/lunar-tasks";
 import { TaskSubtaskChecklist } from "@/components/task-subtask-checklist";
 import { DateOnlyPickerField } from "@/components/date-only-picker-field";
 import { TimePicker } from "@/components/ui/time-picker";
@@ -39,6 +40,8 @@ const recurrenceTypes: TaskRecurrenceType[] = ["none", "daily", "weekdays", "wee
 const weekdays = [1, 2, 3, 4, 5, 6, 7] as const;
 const monthDays = Array.from({ length: 31 }, (_, index) => index + 1);
 const months = Array.from({ length: 12 }, (_, index) => index + 1);
+const lunarMonths = ["正月", "二月", "三月", "四月", "五月", "六月", "七月", "八月", "九月", "十月", "冬月", "腊月"];
+const lunarDays = ["初一", "初二", "初三", "初四", "初五", "初六", "初七", "初八", "初九", "初十", "十一", "十二", "十三", "十四", "十五", "十六", "十七", "十八", "十九", "二十", "廿一", "廿二", "廿三", "廿四", "廿五", "廿六", "廿七", "廿八", "廿九", "三十"];
 const reminderPresets = [
   { value: "now", label: "tasks.timePreset.now" },
   { value: "fiveMinutes", label: "tasks.timePreset.fiveMinutes" },
@@ -48,7 +51,7 @@ const reminderPresets = [
 ] as const;
 
 export function TaskFormDialog({ open, onOpenChange, task, submitting, onSubmit }: TaskFormDialogProps) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const settings = useSettings().data;
   const timeZone = task?.timezone ?? settings?.timezone ?? DEFAULT_SETTINGS.timezone;
   const today = useZonedToday(timeZone);
@@ -71,10 +74,25 @@ export function TaskFormDialog({ open, onOpenChange, task, submitting, onSubmit 
   const [selectedYearDates, setSelectedYearDates] = useState<string[]>([]);
   const [yearMonth, setYearMonth] = useState(1);
   const [yearDay, setYearDay] = useState(1);
+  const [lunarEnabled, setLunarEnabled] = useState(false);
+  const [missingDatePolicy, setMissingDatePolicy] = useState<"skip" | "nearest" | undefined>();
+  const [missingDateOpen, setMissingDateOpen] = useState(false);
+  const [pendingBody, setPendingBody] = useState<TaskCreateBody | null>(null);
+  const lunar = lunarEnabled && (recurrenceType === "monthly" || recurrenceType === "yearly");
+  const lunarDayLabel = (day: number) => locale === "zh-CN" ? lunarDays[day - 1]! : t("tasks.lunarDay", { day });
+  const lunarMonthLabel = (month: number) => {
+    const label = locale === "zh-CN" ? lunarMonths[Math.abs(month) - 1]! : t("tasks.lunarMonth", { month: Math.abs(month) });
+    return month < 0 ? t("tasks.lunarLeapMonth", { month: label }) : label;
+  };
+  const yearDateLabel = (date: string) => {
+    if (!lunar) return date;
+    const [month, day] = date.split("-");
+    return `${lunarMonthLabel(Number.parseInt(month!, 10) * (month!.endsWith("L") ? -1 : 1))} ${lunarDayLabel(Number(day))}`;
+  };
   const [repeatEnabled, setRepeatEnabled] = useState(false);
   const [repeatInterval, setRepeatInterval] = useState(30);
-  const yearMonthDayCount = new Date(Date.UTC(2000, yearMonth, 0)).getUTCDate();
-  const yearDate = `${String(yearMonth).padStart(2, "0")}-${String(yearDay).padStart(2, "0")}`;
+  const yearMonthDayCount = lunar ? 30 : new Date(Date.UTC(2000, yearMonth, 0)).getUTCDate();
+  const yearDate = `${String(Math.abs(yearMonth)).padStart(2, "0")}${lunar && yearMonth < 0 ? "L" : ""}-${String(yearDay).padStart(2, "0")}`;
   const monthEndWouldApply = selectedMonthDays.length > 0
     ? selectedMonthDays.some((day) => day > 28)
     : Number(startDate.slice(8, 10)) > 28;
@@ -97,8 +115,15 @@ export function TaskFormDialog({ open, onOpenChange, task, submitting, onSubmit 
     setSelectedWeekdays(task?.recurrenceConfig.weekdays ?? []);
     setSelectedMonthDays(task?.recurrenceConfig.monthDays ?? []);
     setSelectedYearDates(task?.recurrenceConfig.yearDates ?? []);
-    setYearMonth(Number((task?.startDate ?? today).slice(5, 7)));
-    setYearDay(Number((task?.startDate ?? today).slice(8, 10)));
+    const isLunar = task?.recurrenceConfig.calendar === "lunar";
+    setLunarEnabled(isLunar);
+    setMissingDatePolicy(task?.recurrenceConfig.missingDatePolicy);
+    setMissingDateOpen(false);
+    setPendingBody(null);
+    const start = task?.startDate ?? today;
+    const anchor = isLunar ? lunarDateParts(start) : null;
+    setYearMonth(anchor ? anchor.month * (anchor.leap ? -1 : 1) : Number(start.slice(5, 7)));
+    setYearDay(anchor ? anchor.day : Number(start.slice(8, 10)));
     setRepeatEnabled(task?.repeatReminderEnabled ?? false);
     setRepeatInterval(task?.repeatReminderIntervalMinutes ?? 30);
   }, [open, task, today]);
@@ -109,7 +134,13 @@ export function TaskFormDialog({ open, onOpenChange, task, submitting, onSubmit 
     if (recurrenceType === "weekly") recurrenceConfig.weekdays = selectedWeekdays;
     if (recurrenceType === "monthly") recurrenceConfig.monthDays = selectedMonthDays;
     if (recurrenceType === "yearly") recurrenceConfig.yearDates = selectedYearDates;
-    await onSubmit({
+    if (lunar) {
+      recurrenceConfig.calendar = "lunar";
+      if (recurrenceType === "monthly" && selectedMonthDays.length === 0) recurrenceConfig.monthDays = [lunarDateParts(startDate).day];
+      if (recurrenceType === "yearly" && selectedYearDates.length === 0) recurrenceConfig.yearDates = [lunarYearDate(startDate)];
+      if (missingDatePolicy !== undefined) recurrenceConfig.missingDatePolicy = missingDatePolicy;
+    }
+    const body: TaskCreateBody = {
       title,
       notes: notes.trim() ? notes : null,
       enabled,
@@ -122,7 +153,29 @@ export function TaskFormDialog({ open, onOpenChange, task, submitting, onSubmit 
       repeatReminderIntervalMinutes: repeatInterval,
       startDate,
       endDate: endDate || null,
-    });
+    };
+    if (lunar && missingDatePolicy === undefined) {
+      const anchor = lunarDateParts(startDate);
+      const needsPolicy = recurrenceType === "monthly"
+        ? (selectedMonthDays.length > 0 ? selectedMonthDays.includes(30) : anchor.day === 30)
+        : (selectedYearDates.length > 0 ? selectedYearDates : [lunarYearDate(startDate)])
+          .some((date) => date.endsWith("-30") || date.includes("L"));
+      if (needsPolicy) {
+        setPendingBody(body);
+        setMissingDateOpen(true);
+        return;
+      }
+    }
+    await onSubmit(body);
+  };
+
+  const chooseMissingDatePolicy = async (policy: "skip" | "nearest") => {
+    setMissingDatePolicy(policy);
+    setMissingDateOpen(false);
+    if (pendingBody !== null) {
+      await onSubmit({ ...pendingBody, recurrenceConfig: { ...pendingBody.recurrenceConfig, missingDatePolicy: policy } });
+      setPendingBody(null);
+    }
   };
 
   const toggleWeekday = (day: number, checked: boolean) => {
@@ -135,13 +188,13 @@ export function TaskFormDialog({ open, onOpenChange, task, submitting, onSubmit 
     setSelectedMonthDays((current) => checked
       ? [...current, day].sort((left, right) => left - right)
       : current.filter((value) => value !== day));
-    if (checked && day > 28) toast.info(t("tasks.monthEndNotice"));
+    if (!lunar && checked && day > 28) toast.info(t("tasks.monthEndNotice"));
   };
 
   const addYearDate = () => {
     if (selectedYearDates.includes(yearDate)) return;
     setSelectedYearDates((current) => [...current, yearDate].sort());
-    if (yearDate === "02-29") toast.info(t("tasks.yearLeapNotice"));
+    if (!lunar && yearDate === "02-29") toast.info(t("tasks.yearLeapNotice"));
   };
 
   const applyReminderPreset = (preset: TaskReminderPreset) => {
@@ -193,8 +246,8 @@ export function TaskFormDialog({ open, onOpenChange, task, submitting, onSubmit 
               {(field) => <DateOnlyPickerField id={field.id} value={startDate} onChange={(value) => {
                 if (!value) return;
                 setStartDate(value);
-                if (recurrenceType === "monthly" && selectedMonthDays.length === 0 && Number(value.slice(8, 10)) > 28) toast.info(t("tasks.monthEndNotice"));
-                if (recurrenceType === "yearly" && selectedYearDates.length === 0 && value.slice(5) === "02-29") toast.info(t("tasks.yearLeapNotice"));
+                if (!lunar && recurrenceType === "monthly" && selectedMonthDays.length === 0 && Number(value.slice(8, 10)) > 28) toast.info(t("tasks.monthEndNotice"));
+                if (!lunar && recurrenceType === "yearly" && selectedYearDates.length === 0 && value.slice(5) === "02-29") toast.info(t("tasks.yearLeapNotice"));
               }} placeholder={t("tasks.startDate")} />}
             </FormField>
             <FormField id="task-end-date" label={t("tasks.endDate")}>
@@ -212,8 +265,8 @@ export function TaskFormDialog({ open, onOpenChange, task, submitting, onSubmit 
                   onChange={(event) => {
                     const nextType = event.target.value as TaskRecurrenceType;
                     setRecurrenceType(nextType);
-                    if (nextType === "monthly" && monthEndWouldApply) toast.info(t("tasks.monthEndNotice"));
-                    if (nextType === "yearly" && yearLeapWouldApply) toast.info(t("tasks.yearLeapNotice"));
+                    if (!lunarEnabled && nextType === "monthly" && monthEndWouldApply) toast.info(t("tasks.monthEndNotice"));
+                    if (!lunarEnabled && nextType === "yearly" && yearLeapWouldApply) toast.info(t("tasks.yearLeapNotice"));
                   }}
                 >
                   {recurrenceTypes.map((type) => <option key={type} value={type}>{t(`tasks.recurrence.${type}`)}</option>)}
@@ -221,10 +274,24 @@ export function TaskFormDialog({ open, onOpenChange, task, submitting, onSubmit 
               )}
             </FormField>
           </FormFieldRow>
-          {recurrenceType === "monthly" && monthEndWouldApply ? (
+          {(settings?.showLunarCalendar || task?.recurrenceConfig.calendar === "lunar") && (recurrenceType === "monthly" || recurrenceType === "yearly") ? (
+            <div className="flex items-center justify-between rounded-lg border border-border px-4 py-3">
+              <div><Label htmlFor="task-lunar">{t("tasks.lunar")}</Label><p className="mt-1 text-sm text-muted-foreground">{t("tasks.lunarDescription")}</p></div>
+              <Switch id="task-lunar" checked={lunarEnabled} onCheckedChange={(checked) => {
+                setLunarEnabled(checked);
+                setSelectedMonthDays([]);
+                setSelectedYearDates([]);
+                setMissingDatePolicy(undefined);
+                const anchor = checked ? lunarDateParts(startDate) : null;
+                setYearMonth(anchor ? anchor.month * (anchor.leap ? -1 : 1) : Number(startDate.slice(5, 7)));
+                setYearDay(anchor ? anchor.day : Number(startDate.slice(8, 10)));
+              }} />
+            </div>
+          ) : null}
+          {!lunar && recurrenceType === "monthly" && monthEndWouldApply ? (
             <p role="status" className="text-sm text-muted-foreground">{t("tasks.monthEndNotice")}</p>
           ) : null}
-          {recurrenceType === "yearly" && yearLeapWouldApply ? (
+          {!lunar && recurrenceType === "yearly" && yearLeapWouldApply ? (
             <p role="status" className="text-sm text-muted-foreground">{t("tasks.yearLeapNotice")}</p>
           ) : null}
           <div className="grid gap-2" role="group" aria-label={t("tasks.timePresets")}>
@@ -264,17 +331,17 @@ export function TaskFormDialog({ open, onOpenChange, task, submitting, onSubmit 
             <fieldset className="grid gap-3 rounded-xl border border-border bg-muted/20 p-3 sm:p-4">
               <legend className="px-1 text-sm font-semibold">{t("tasks.selectMonthDays")}</legend>
               <div className="grid grid-cols-7 gap-1.5 sm:gap-2">
-                {monthDays.map((day) => (
+                {(lunar ? monthDays.slice(0, 30) : monthDays).map((day) => (
                   <label key={day} className="cursor-pointer">
                     <input
                       className="peer sr-only"
                       type="checkbox"
-                      aria-label={t("tasks.monthDay", { day })}
+                      aria-label={lunar ? lunarDayLabel(day) : t("tasks.monthDay", { day })}
                       checked={selectedMonthDays.includes(day)}
                       onChange={(event) => toggleMonthDay(day, event.target.checked)}
                     />
                     <span className="flex aspect-square min-h-9 items-center justify-center rounded-lg border border-border bg-background text-sm font-medium text-muted-foreground transition-colors hover:border-primary/50 peer-checked:border-primary peer-checked:bg-primary/10 peer-checked:text-primary peer-focus-visible:ring-2 peer-focus-visible:ring-ring peer-focus-visible:ring-offset-2">
-                      {day}
+                      {lunar ? lunarDayLabel(day) : day}
                     </span>
                   </label>
                 ))}
@@ -291,15 +358,15 @@ export function TaskFormDialog({ open, onOpenChange, task, submitting, onSubmit 
                   <select className="h-10 w-full rounded-lg border border-input bg-background px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" value={yearMonth} onChange={(event) => {
                     const month = Number(event.target.value);
                     setYearMonth(month);
-                    setYearDay((day) => Math.min(day, new Date(Date.UTC(2000, month, 0)).getUTCDate()));
+                    setYearDay((day) => Math.min(day, lunar ? 30 : new Date(Date.UTC(2000, month, 0)).getUTCDate()));
                   }}>
-                    {months.map((month) => <option key={month} value={month}>{month}</option>)}
+                    {(lunar ? months.flatMap((month) => [month, -month]) : months).map((month) => <option key={month} value={month}>{lunar ? lunarMonthLabel(month) : month}</option>)}
                   </select>
                 </label>
                 <label className="grid min-w-0 gap-1.5 text-sm font-medium">
                   {t("tasks.yearDay")}
                   <select className="h-10 w-full rounded-lg border border-input bg-background px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" value={yearDay} onChange={(event) => setYearDay(Number(event.target.value))}>
-                    {Array.from({ length: yearMonthDayCount }, (_, index) => index + 1).map((day) => <option key={day} value={day}>{day}</option>)}
+                    {Array.from({ length: yearMonthDayCount }, (_, index) => index + 1).map((day) => <option key={day} value={day}>{lunar ? lunarDayLabel(day) : day}</option>)}
                   </select>
                 </label>
                 <Button className="col-span-2 h-10 sm:col-span-1" type="button" variant="outline" disabled={selectedYearDates.includes(yearDate) || submitting} onClick={addYearDate}>
@@ -310,12 +377,18 @@ export function TaskFormDialog({ open, onOpenChange, task, submitting, onSubmit 
                 {selectedYearDates.map((date) => (
                   <Button key={date} className="rounded-full border-primary/30 bg-primary/10 text-primary hover:bg-primary/20" type="button" variant="outline" size="sm" aria-label={t("tasks.removeYearDate", { date })}
                     onClick={() => setSelectedYearDates((current) => current.filter((value) => value !== date))}>
-                    {date} ×
+                    {yearDateLabel(date)} ×
                   </Button>
                 ))}
               </div>
               {selectedYearDates.length === 0 ? <p className="text-sm text-muted-foreground">{t("tasks.startDateAnchorHint")}</p> : null}
             </fieldset>
+          ) : null}
+          {lunar && missingDatePolicy !== undefined ? (
+            <div className="flex items-center justify-between gap-3 text-sm text-muted-foreground">
+              <span>{t("tasks.lunarPolicy", { policy: t(missingDatePolicy === "skip" ? "tasks.lunarSkip" : "tasks.lunarNearest") })}</span>
+              <Button type="button" variant="ghost" size="sm" onClick={() => { setPendingBody(null); setMissingDateOpen(true); }}>{t("common.edit")}</Button>
+            </div>
           ) : null}
           <div className="rounded-lg border border-border bg-muted/30 p-4">
             <div className="flex items-center justify-between gap-4">
@@ -390,6 +463,20 @@ export function TaskFormDialog({ open, onOpenChange, task, submitting, onSubmit 
             </Button>
           </DialogFooter>
         </form>
+        <Dialog open={missingDateOpen} onOpenChange={setMissingDateOpen}>
+          <DialogContent className="sm:max-w-md" closeLabel={t("common.close")}>
+            <DialogHeader><DialogTitle>{t("tasks.lunarMissingTitle")}</DialogTitle><DialogDescription>{t("tasks.lunarMissingDescription")}</DialogDescription></DialogHeader>
+            <div className="grid gap-3">
+              <Button type="button" variant="outline" className="h-auto flex-col items-start whitespace-normal px-4 py-3 text-left" disabled={submitting} onClick={() => void chooseMissingDatePolicy("skip")}>
+                <span>{t("tasks.lunarSkip")}</span><span className="mt-1 text-sm font-normal text-muted-foreground">{t("tasks.lunarSkipDescription")}</span>
+              </Button>
+              <Button type="button" variant="outline" className="h-auto flex-col items-start whitespace-normal px-4 py-3 text-left" disabled={submitting} onClick={() => void chooseMissingDatePolicy("nearest")}>
+                <span>{t("tasks.lunarNearest")}</span><span className="mt-1 text-sm font-normal text-muted-foreground">{t("tasks.lunarNearestDescription")}</span>
+              </Button>
+            </div>
+            <DialogFooter><Button type="button" variant="ghost" onClick={() => setMissingDateOpen(false)}>{t("tasks.lunarBack")}</Button></DialogFooter>
+          </DialogContent>
+        </Dialog>
       </DialogContent>
     </Dialog>
   );

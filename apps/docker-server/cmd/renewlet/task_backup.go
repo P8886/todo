@@ -129,6 +129,9 @@ func validateTaskBackup(backup *taskBackup) error {
 		if err := validateTaskMultiDates(task.RecurrenceConfig); err != nil {
 			return err
 		}
+		if !validLunarTaskRule(task.RecurrenceType, task.RecurrenceConfig) {
+			return errors.New("TASK_LUNAR_RULE_INVALID")
+		}
 		if _, err := time.Parse(time.RFC3339Nano, task.CreatedAt); err != nil {
 			return err
 		}

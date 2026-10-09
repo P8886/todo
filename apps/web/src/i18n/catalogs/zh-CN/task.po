@@ -534,3 +534,55 @@ msgstr "距离设定提醒还有 {hours} 小时 {minutes} 分钟"
 #. js-lingui-explicit-id
 msgid "tasks.nextRepeatReminderInHoursMinutes"
 msgstr "距离下次重复提醒还有 {hours} 小时 {minutes} 分钟"
+
+#. js-lingui-explicit-id
+msgid "tasks.lunar"
+msgstr "农历"
+
+#. js-lingui-explicit-id
+msgid "tasks.lunarDescription"
+msgstr "按农历日期循环提醒"
+
+#. js-lingui-explicit-id
+msgid "tasks.lunarDay"
+msgstr "农历{day}日"
+
+#. js-lingui-explicit-id
+msgid "tasks.lunarMonth"
+msgstr "农历{month}月"
+
+#. js-lingui-explicit-id
+msgid "tasks.lunarLeapMonth"
+msgstr "闰{month}"
+
+#. js-lingui-explicit-id
+msgid "tasks.lunarPolicy"
+msgstr "日期不存在时：{policy}"
+
+#. js-lingui-explicit-id
+msgid "tasks.lunarMissingTitle"
+msgstr "遇到不存在的农历日期"
+
+#. js-lingui-explicit-id
+msgid "tasks.lunarMissingDescription"
+msgstr "部分农历月份没有三十，闰月也不一定每年都有。遇到这种情况时，如何提醒？"
+
+#. js-lingui-explicit-id
+msgid "tasks.lunarSkip"
+msgstr "跳过本次"
+
+#. js-lingui-explicit-id
+msgid "tasks.lunarSkipDescription"
+msgstr "该次不提醒，继续等待下一个符合日期的周期。"
+
+#. js-lingui-explicit-id
+msgid "tasks.lunarNearest"
+msgstr "改到最近日期"
+
+#. js-lingui-explicit-id
+msgid "tasks.lunarNearestDescription"
+msgstr "没有三十时改为二十九；闰月不存在时改为同名普通月份。"
+
+#. js-lingui-explicit-id
+msgid "tasks.lunarBack"
+msgstr "返回修改日期"

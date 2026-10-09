@@ -6,6 +6,10 @@ import {
 } from "./chinese-lunar";
 
 describe("Chinese lunar date display", () => {
+  it("uses the same lunar year boundary as task scheduling", () => {
+    expect(formatChineseLunarDateOnly("2027-02-06", "zh-CN")).toBe("正月1日");
+    expect(formatChineseLunarDateOnlyCompact("2027-02-06", "en-US")).toBe("1/1");
+  });
   it("formats Gregorian date-only values with the runtime locale", () => {
     expect(isChineseLunarCalendarSupported("zh-CN")).toBe(true);
     expect(formatChineseLunarDateOnly("2024-02-10", "zh-CN")).toBe("正月1日");
