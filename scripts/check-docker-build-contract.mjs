@@ -195,7 +195,7 @@ export function checkDockerBuildContract(repoRoot) {
     .split("&&")
     .map((command) => command.trim());
   for (const artifact of [
-    { source: "./cmd/renewlet", output: "/out/renewlet" },
+    { source: "./cmd/todo", output: "/out/renewlet" },
     { source: "./cmd/container-init", output: "/out/container-init" },
   ]) {
     const buildCommand = serverBuildCommands.find((command) => command.includes(artifact.source));

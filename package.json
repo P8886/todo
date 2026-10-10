@@ -53,7 +53,7 @@
     "check:route-parity": "tsx scripts/check-product-route-parity.ts",
     "typecheck:tasks": "pnpm --filter @renewlet/shared typecheck && pnpm --filter @renewlet/cloudflare typecheck && pnpm --filter @renewlet/client typecheck",
     "test": "pnpm test:tasks",
-    "test:tasks": "pnpm --filter @renewlet/shared exec vitest run src/tasks.test.ts src/workday-calendar.test.ts src/schemas/tasks.test.ts && pnpm --filter @renewlet/cloudflare exec vitest run src/tasks.test.ts src/workday-calendar.test.ts src/todo-routes.test.ts && pnpm --filter @renewlet/client exec vitest run src/services/task-service.test.ts src/services/task-data-service.test.ts src/hooks/use-tasks.test.tsx src/components/task-form-dialog.test.tsx src/components/task-subtask-checklist.test.tsx src/lib/time/task-reminder-presets.test.ts && pnpm --filter @renewlet/server exec go test ./cmd/renewlet -run Task -count=1"
+    "test:tasks": "pnpm --filter @renewlet/shared exec vitest run src/tasks.test.ts src/workday-calendar.test.ts src/schemas/tasks.test.ts && pnpm --filter @renewlet/cloudflare exec vitest run src/tasks.test.ts src/workday-calendar.test.ts src/todo-routes.test.ts && pnpm --filter @renewlet/client exec vitest run src/services/task-service.test.ts src/services/task-data-service.test.ts src/hooks/use-tasks.test.tsx src/components/task-form-dialog.test.tsx src/components/task-subtask-checklist.test.tsx src/lib/time/task-reminder-presets.test.ts && pnpm --filter @renewlet/server exec go test ./cmd/todo -run Task -count=1"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "5.20260921.1",

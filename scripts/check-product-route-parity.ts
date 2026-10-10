@@ -68,7 +68,7 @@ function flatten(entries: Array<{ path: string; methods: string[] }>): Set<strin
 }
 
 try {
-  const goTest = spawnSync("go", ["test", "./cmd/renewlet", "-run", "^TestExportProductRouteManifest$", "-count=1"], {
+  const goTest = spawnSync("go", ["test", "./cmd/todo", "-run", "^TestExportProductRouteManifest$", "-count=1"], {
     cwd: join(repoRoot, "apps/docker-server"),
     encoding: "utf8",
     env: { ...process.env, RENEWLET_ROUTE_MANIFEST_OUTPUT: goManifestPath },

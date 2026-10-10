@@ -23,7 +23,7 @@ RUN pnpm --filter @renewlet/client build
 RUN pnpm --filter @renewlet/client build:docker-sidecars
 FROM golang:1.26.6-alpine AS server-builder
 COPY --from=client-builder /app/apps/web/dist ./internal/static/public
-RUN CGO_ENABLED=0 go build -o /out/renewlet ./cmd/renewlet \\
+RUN CGO_ENABLED=0 go build -o /out/renewlet ./cmd/todo \\
   && CGO_ENABLED=0 go build -o /out/container-init ./cmd/container-init
 FROM gcr.io/distroless/static-debian13@sha256:9197324ba51d9cd071af8505989365c006adf9d6d2067eada25aef00abbb5278 AS runner
 COPY --from=server-builder --chown=1000:1000 /out/renewlet /opt/renewlet/current/renewlet

@@ -15,7 +15,7 @@ export function checkCustomHeadHTMLDeployContract(repoRoot) {
   ];
   const guardedFiles = [
     ...publicFiles,
-    "apps/docker-server/cmd/renewlet/custom_head_html.go",
+    "apps/docker-server/cmd/todo/custom_head_html.go",
     "apps/web/vite/custom-head-html.ts",
     "apps/web/vite.config.ts",
   ];
