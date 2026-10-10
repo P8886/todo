@@ -274,7 +274,7 @@ describe("Cloudflare task storage", () => {
 
     await runScheduledTaskNotifications(envForDatabase(database), new Date("2026-09-16T10:30:30Z"));
     expect(channelMocks.sendChannels).toHaveBeenCalledTimes(2);
-    expect(channelMocks.sendChannels.mock.calls[1]![3].title).toBe(locale === "zh-CN" ? "待办-Submit report" : "Task-Submit report");
+    expect(channelMocks.sendChannels.mock.calls[1]![3].title).toBe(locale === "zh-CN" ? "待办重复提醒-Submit report" : "Repeated task reminder-Submit report");
   });
 
   it("skips a completed queued reminder before sending and keeps cron idempotent", async () => {

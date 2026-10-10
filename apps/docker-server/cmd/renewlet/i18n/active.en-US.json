@@ -293,7 +293,7 @@
   "system.versionCheckUnavailableWarning": "GitHub Releases cannot be fetched right now. Try again later.",
   "task.notification.incomplete": "This task is not complete.",
   "task.notification.plannedTime": "Planned time: {time}",
-  "task.notification.repeatTitle": "Task",
+  "task.notification.repeatTitle": "Repeated task reminder",
   "task.notification.status": "Status: incomplete",
   "task.notification.title": "Task reminder",
   "task.notification.unfinishedSubtasks": "Incomplete subtasks:",
