@@ -25,7 +25,6 @@ import { Textarea } from "@/components/ui/textarea";
 import { useI18n } from "@/i18n/I18nProvider";
 import { useSettings } from "@/hooks/use-settings";
 import { useZonedToday } from "@/hooks/use-zoned-today";
-import { taskReminderPresetDateTime, type TaskReminderPreset } from "@/lib/time/task-reminder-presets";
 import { DEFAULT_SETTINGS } from "@/types/subscription";
 
 interface TaskFormDialogProps {
@@ -42,14 +41,6 @@ const monthDays = Array.from({ length: 31 }, (_, index) => index + 1);
 const months = Array.from({ length: 12 }, (_, index) => index + 1);
 const lunarMonths = ["正月", "二月", "三月", "四月", "五月", "六月", "七月", "八月", "九月", "十月", "冬月", "腊月"];
 const lunarDays = ["初一", "初二", "初三", "初四", "初五", "初六", "初七", "初八", "初九", "初十", "十一", "十二", "十三", "十四", "十五", "十六", "十七", "十八", "十九", "二十", "廿一", "廿二", "廿三", "廿四", "廿五", "廿六", "廿七", "廿八", "廿九", "三十"];
-const reminderPresets = [
-  { value: "now", label: "tasks.timePreset.now" },
-  { value: "fiveMinutes", label: "tasks.timePreset.fiveMinutes" },
-  { value: "tenMinutes", label: "tasks.timePreset.tenMinutes" },
-  { value: "thirtyMinutes", label: "tasks.timePreset.thirtyMinutes" },
-  { value: "tomorrowSameTime", label: "tasks.timePreset.tomorrowSameTime" },
-] as const;
-
 export function TaskFormDialog({ open, onOpenChange, task, submitting, onSubmit }: TaskFormDialogProps) {
   const { t, locale } = useI18n();
   const settings = useSettings().data;
@@ -90,7 +81,7 @@ export function TaskFormDialog({ open, onOpenChange, task, submitting, onSubmit 
     return `${lunarMonthLabel(Number.parseInt(month!, 10) * (month!.endsWith("L") ? -1 : 1))} ${lunarDayLabel(Number(day))}`;
   };
   const [repeatEnabled, setRepeatEnabled] = useState(false);
-  const [repeatInterval, setRepeatInterval] = useState(30);
+  const [repeatInterval, setRepeatInterval] = useState(5);
   const yearMonthDayCount = lunar ? 30 : new Date(Date.UTC(2000, yearMonth, 0)).getUTCDate();
   const yearDate = `${String(Math.abs(yearMonth)).padStart(2, "0")}${lunar && yearMonth < 0 ? "L" : ""}-${String(yearDay).padStart(2, "0")}`;
   const monthEndWouldApply = selectedMonthDays.length > 0
@@ -125,7 +116,7 @@ export function TaskFormDialog({ open, onOpenChange, task, submitting, onSubmit 
     setYearMonth(anchor ? anchor.month * (anchor.leap ? -1 : 1) : Number(start.slice(5, 7)));
     setYearDay(anchor ? anchor.day : Number(start.slice(8, 10)));
     setRepeatEnabled(task?.repeatReminderEnabled ?? false);
-    setRepeatInterval(task?.repeatReminderIntervalMinutes ?? 30);
+    setRepeatInterval(task?.repeatReminderIntervalMinutes ?? 5);
   }, [open, task, today]);
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
@@ -195,13 +186,6 @@ export function TaskFormDialog({ open, onOpenChange, task, submitting, onSubmit 
     if (selectedYearDates.includes(yearDate)) return;
     setSelectedYearDates((current) => [...current, yearDate].sort());
     if (!lunar && yearDate === "02-29") toast.info(t("tasks.yearLeapNotice"));
-  };
-
-  const applyReminderPreset = (preset: TaskReminderPreset) => {
-    const selected = taskReminderPresetDateTime(preset, timeZone, new Date());
-    setStartDate(selected.startDate);
-    setReminderTime(selected.reminderTime);
-    if (endDate && endDate < selected.startDate) setEndDate("");
   };
 
   return (
@@ -294,16 +278,6 @@ export function TaskFormDialog({ open, onOpenChange, task, submitting, onSubmit 
           {!lunar && recurrenceType === "yearly" && yearLeapWouldApply ? (
             <p role="status" className="text-sm text-muted-foreground">{t("tasks.yearLeapNotice")}</p>
           ) : null}
-          <div className="grid gap-2" role="group" aria-label={t("tasks.timePresets")}>
-            <p className="text-xs font-medium text-muted-foreground">{t("tasks.timePresets")}</p>
-            <div className="flex flex-wrap gap-2">
-              {reminderPresets.map(({ value, label }) => (
-                <Button key={value} type="button" variant="outline" size="sm" disabled={submitting} onClick={() => applyReminderPreset(value)}>
-                  {t(label)}
-                </Button>
-              ))}
-            </div>
-          </div>
           {recurrenceType === "weekly" ? (
             <fieldset className="grid gap-3 rounded-xl border border-border bg-muted/20 p-3 sm:p-4">
               <legend className="px-1 text-sm font-semibold">{t("tasks.selectWeekdays")}</legend>
@@ -406,14 +380,10 @@ export function TaskFormDialog({ open, onOpenChange, task, submitting, onSubmit 
                   type="number"
                   min={1}
                   max={1440}
-                  list="task-repeat-interval-options"
                   value={repeatInterval}
                   onChange={(event) => setRepeatInterval(Number(event.target.value))}
                   required
                 />
-                <datalist id="task-repeat-interval-options">
-                  {[5, 10, 15, 30, 60, 120, 180, 360, 720, 1440].map((value) => <option key={value} value={value} />)}
-                </datalist>
               </div>
             ) : null}
           </div>
