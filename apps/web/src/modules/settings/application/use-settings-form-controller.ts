@@ -68,7 +68,7 @@ export function useSettingsFormController(): SettingsFormController {
   const remoteSettings = remoteEnvelope?.settings;
   // settings 请求结束后还要等首份草稿提交，不能把默认设置的过渡帧当作页面就绪。
   useRouteReady(settingsPending || Boolean(remoteSettings && savedSettings === DEFAULT_SETTINGS));
-  const secretStatus = remoteEnvelope?.secretStatus ?? EMPTY_SETTINGS_SECRET_STATUS;
+  const remoteSecretStatus = remoteEnvelope?.secretStatus ?? EMPTY_SETTINGS_SECRET_STATUS;
   const updateSettings = useUpdateSettings();
   const { theme, setTheme } = useTheme();
   const { t, commitLocalePreference, syncRemoteLocalePreference } = useI18n();
@@ -89,6 +89,12 @@ export function useSettingsFormController(): SettingsFormController {
     updates: buildSecretUpdates,
     reset: resetSecretDrafts,
   } = useSettingsSecretDrafts(settings, externalIntegrationsDisabled);
+  const secretStatus = useMemo(() => {
+    const status = { ...remoteSecretStatus };
+    // 展示状态跟随删除草稿；放弃更改清空草稿后恢复远端状态。
+    for (const key of clearedSecrets) status[key] = { configured: false };
+    return status;
+  }, [clearedSecrets, remoteSecretStatus]);
   const notificationTest = useNotificationTest(
     settings,
     secretDrafts,
