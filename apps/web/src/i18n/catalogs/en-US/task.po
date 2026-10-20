@@ -303,7 +303,7 @@ msgstr "Notifications are sent through the global channels enabled in Settings."
 #. js-lingui-explicit-id
 #: src/i18n/descriptors/task.ts:14
 msgid "tasks.repeat"
-msgstr "Repeat"
+msgstr "Recurrence"
 
 #. js-lingui-explicit-id
 #: src/i18n/descriptors/task.ts:56
@@ -586,3 +586,55 @@ msgstr "Use day 29 if day 30 is missing; use the regular month of the same name 
 #. js-lingui-explicit-id
 msgid "tasks.lunarBack"
 msgstr "Back to edit dates"
+
+#. js-lingui-explicit-id
+msgid "tasks.recurrenceDates"
+msgstr "Reminder dates"
+
+#. js-lingui-explicit-id
+msgid "tasks.followStartDate"
+msgstr "Follows the start date"
+
+#. js-lingui-explicit-id
+msgid "tasks.customDatesCount"
+msgstr "Custom · {count} selected"
+
+#. js-lingui-explicit-id
+msgid "tasks.chooseDates"
+msgstr "Choose dates"
+
+#. js-lingui-explicit-id
+msgid "tasks.collapseDateSelection"
+msgstr "Collapse"
+
+#. js-lingui-explicit-id
+msgid "tasks.clearSelectedDates"
+msgstr "Clear selection"
+
+#. js-lingui-explicit-id
+msgid "tasks.yearDateSelectionHelp"
+msgstr "Click dates to add them; select across months"
+
+#. js-lingui-explicit-id
+msgid "tasks.weekdayOption"
+msgstr "{day}"
+
+#. js-lingui-explicit-id
+msgid "tasks.monthLabel"
+msgstr "Month {month}"
+
+#. js-lingui-explicit-id
+msgid "tasks.summaryWeekly"
+msgstr "Weekly on {days}"
+
+#. js-lingui-explicit-id
+msgid "tasks.summaryMonthly"
+msgstr "Monthly on {days}"
+
+#. js-lingui-explicit-id
+msgid "tasks.summaryLunarMonthly"
+msgstr "Each lunar month on {days}"
+
+#. js-lingui-explicit-id
+msgid "tasks.summaryYearly"
+msgstr "Yearly on {dates}"

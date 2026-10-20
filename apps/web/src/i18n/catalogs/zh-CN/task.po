@@ -303,7 +303,7 @@ msgstr "通知将发送到设置中已启用的全局通知渠道。"
 #. js-lingui-explicit-id
 #: src/i18n/descriptors/task.ts:14
 msgid "tasks.repeat"
-msgstr "重复"
+msgstr "重复周期"
 
 #. js-lingui-explicit-id
 #: src/i18n/descriptors/task.ts:56
@@ -586,3 +586,55 @@ msgstr "没有三十时改为二十九；闰月不存在时改为同名普通月
 #. js-lingui-explicit-id
 msgid "tasks.lunarBack"
 msgstr "返回修改日期"
+
+#. js-lingui-explicit-id
+msgid "tasks.recurrenceDates"
+msgstr "提醒日期"
+
+#. js-lingui-explicit-id
+msgid "tasks.followStartDate"
+msgstr "跟随开始日期"
+
+#. js-lingui-explicit-id
+msgid "tasks.customDatesCount"
+msgstr "已自定义 · {count} 个日期"
+
+#. js-lingui-explicit-id
+msgid "tasks.chooseDates"
+msgstr "选择日期"
+
+#. js-lingui-explicit-id
+msgid "tasks.collapseDateSelection"
+msgstr "收起选择"
+
+#. js-lingui-explicit-id
+msgid "tasks.clearSelectedDates"
+msgstr "清空已选"
+
+#. js-lingui-explicit-id
+msgid "tasks.yearDateSelectionHelp"
+msgstr "点击日期即可添加，可选择多个月份"
+
+#. js-lingui-explicit-id
+msgid "tasks.weekdayOption"
+msgstr "周{day}"
+
+#. js-lingui-explicit-id
+msgid "tasks.monthLabel"
+msgstr "{month} 月"
+
+#. js-lingui-explicit-id
+msgid "tasks.summaryWeekly"
+msgstr "每周{days}"
+
+#. js-lingui-explicit-id
+msgid "tasks.summaryMonthly"
+msgstr "每月 {days} 日"
+
+#. js-lingui-explicit-id
+msgid "tasks.summaryLunarMonthly"
+msgstr "每个农历月 {days}"
+
+#. js-lingui-explicit-id
+msgid "tasks.summaryYearly"
+msgstr "每年 {dates}"
