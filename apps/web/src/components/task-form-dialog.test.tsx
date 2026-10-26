@@ -198,7 +198,7 @@ describe("TaskFormDialog", () => {
     render(<TaskFormDialog open onOpenChange={vi.fn()} task={null} submitting={false} onSubmit={onSubmit} />);
     expect(screen.getByRole("switch", { name: "展示在日历中" })).toBeChecked();
     expect(document.getElementById("task-start-date")?.tagName).toBe("BUTTON");
-    expect(document.getElementById("task-end-date")?.tagName).toBe("BUTTON");
+    expect(document.getElementById("task-end-date")).toBeNull();
     fireEvent.change(screen.getByLabelText("标题"), { target: { value: "New task" } });
     fireEvent.click(screen.getByRole("button", { name: "提醒时间 09:00" }));
     expect(onSubmit).not.toHaveBeenCalled();
@@ -207,7 +207,59 @@ describe("TaskFormDialog", () => {
     fireEvent.click(screen.getByRole("button", { name: "保存" }));
     await waitFor(() => expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({
       showInCalendar: false, reminderTime: "18:00", startDate: "2026-09-27",
+      endDate: null,
     })));
+  });
+
+  it("shows a reminder date for one-time tasks and requires a date only when cutoff is enabled", async () => {
+    const onSubmit = vi.fn<(body: TaskCreateBody) => Promise<void>>().mockResolvedValue(undefined);
+    render(<TaskFormDialog open onOpenChange={vi.fn()} task={null} submitting={false} onSubmit={onSubmit} />);
+    expect(screen.getByText("提醒日期", { exact: true })).toBeInTheDocument();
+    expect(screen.queryByRole("switch", { name: "设置提醒截止日期" })).not.toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("标题"), { target: { value: "Daily reminder" } });
+    fireEvent.change(screen.getByLabelText("重复周期"), { target: { value: "daily" } });
+    expect(screen.getByText("提醒起始日期", { exact: true })).toBeInTheDocument();
+    expect(screen.getByRole("switch", { name: "设置提醒截止日期" })).not.toBeChecked();
+    expect(document.getElementById("task-end-date")).toBeNull();
+    fireEvent.click(screen.getByRole("switch", { name: "设置提醒截止日期" }));
+    fireEvent.click(screen.getByRole("button", { name: "保存" }));
+    expect(screen.getByRole("alert")).toHaveTextContent("请选择提醒截止日期，或关闭此选项。");
+    expect(document.getElementById("task-end-date")).toHaveFocus();
+    expect(onSubmit).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("switch", { name: "设置提醒截止日期" }));
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "保存" }));
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ recurrenceType: "daily", endDate: null })));
+  });
+
+  it("restores an existing cutoff and keeps its draft when the option is toggled off and on", async () => {
+    const onSubmit = vi.fn<(body: TaskCreateBody) => Promise<void>>().mockResolvedValue(undefined);
+    render(<TaskFormDialog open onOpenChange={vi.fn()} task={{ ...task, endDate: "2026-10-10" }} submitting={false} onSubmit={onSubmit} />);
+    expect(screen.getByRole("switch", { name: "设置提醒截止日期" })).toBeChecked();
+    const originalDate = document.getElementById("task-end-date")!.textContent;
+    fireEvent.click(screen.getByRole("switch", { name: "设置提醒截止日期" }));
+    expect(document.getElementById("task-end-date")).toBeNull();
+    fireEvent.click(screen.getByRole("switch", { name: "设置提醒截止日期" }));
+    expect(document.getElementById("task-end-date")).toHaveTextContent(originalDate!);
+    fireEvent.click(screen.getByRole("button", { name: "保存" }));
+    await waitFor(() => expect(onSubmit).toHaveBeenLastCalledWith(expect.objectContaining({ endDate: "2026-10-10" })));
+    fireEvent.click(screen.getByRole("switch", { name: "设置提醒截止日期" }));
+    fireEvent.click(screen.getByRole("button", { name: "保存" }));
+    await waitFor(() => expect(onSubmit).toHaveBeenLastCalledWith(expect.objectContaining({ endDate: null })));
+  });
+
+  it("omits the hidden cutoff for a one-time reminder while retaining it if the user switches back", async () => {
+    const onSubmit = vi.fn<(body: TaskCreateBody) => Promise<void>>().mockResolvedValue(undefined);
+    render(<TaskFormDialog open onOpenChange={vi.fn()} task={{ ...task, endDate: "2026-10-10" }} submitting={false} onSubmit={onSubmit} />);
+    fireEvent.change(screen.getByLabelText("重复周期"), { target: { value: "none" } });
+    expect(screen.queryByRole("switch", { name: "设置提醒截止日期" })).not.toBeInTheDocument();
+    expect(document.getElementById("task-end-date")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "保存" }));
+    await waitFor(() => expect(onSubmit).toHaveBeenLastCalledWith(expect.objectContaining({ recurrenceType: "none", endDate: null })));
+    fireEvent.change(screen.getByLabelText("重复周期"), { target: { value: "weekly" } });
+    expect(screen.getByRole("switch", { name: "设置提醒截止日期" })).toBeChecked();
+    fireEvent.click(screen.getByRole("button", { name: "保存" }));
+    await waitFor(() => expect(onSubmit).toHaveBeenLastCalledWith(expect.objectContaining({ recurrenceType: "weekly", endDate: "2026-10-10" })));
   });
 
   it("creates named subtasks under one parent task", async () => {

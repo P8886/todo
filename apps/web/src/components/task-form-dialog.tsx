@@ -54,8 +54,11 @@ export function TaskFormDialog({ open, onOpenChange, task, submitting, onSubmit 
   const canComplete = task !== null && completionDate !== "" && isTaskOccurrenceOnDate(task, completionDate);
   const [startDate, setStartDate] = useState<string>(today);
   const [endDate, setEndDate] = useState("");
+  const [cutoffEnabled, setCutoffEnabled] = useState(false);
+  const [cutoffError, setCutoffError] = useState<string | null>(null);
   const [reminderTime, setReminderTime] = useState("09:00");
   const [recurrenceType, setRecurrenceType] = useState<TaskRecurrenceType>("none");
+  const recurring = recurrenceType !== "none";
   const [selectedWeekdays, setSelectedWeekdays] = useState<number[]>([]);
   const [selectedMonthDays, setSelectedMonthDays] = useState<number[]>([]);
   const [selectedYearDates, setSelectedYearDates] = useState<string[]>([]);
@@ -83,6 +86,8 @@ export function TaskFormDialog({ open, onOpenChange, task, submitting, onSubmit 
     setCompletionDate(task && "occurrenceDate" in task ? task.occurrenceDate : task?.nextOccurrenceDate ?? task?.startDate ?? "");
     setStartDate(task?.startDate ?? today);
     setEndDate(task?.endDate ?? "");
+    setCutoffEnabled(task !== null && task.endDate !== null);
+    setCutoffError(null);
     setReminderTime(task?.reminderTime ?? "09:00");
     setRecurrenceType(task?.recurrenceType === "custom-weekly" ? "weekly" : task?.recurrenceType ?? "none");
     setSelectedWeekdays(task?.recurrenceConfig.weekdays ?? []);
@@ -99,6 +104,12 @@ export function TaskFormDialog({ open, onOpenChange, task, submitting, onSubmit 
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (recurring && cutoffEnabled && (!endDate || endDate < startDate)) {
+      setCutoffError(t(endDate ? "tasks.cutoffBeforeStart" : "tasks.cutoffDateRequired"));
+      document.getElementById("task-end-date")?.focus();
+      return;
+    }
+    setCutoffError(null);
     const recurrenceConfig: TaskCreateBody["recurrenceConfig"] = { weekdays: [] };
     if (recurrenceType === "weekly") recurrenceConfig.weekdays = selectedWeekdays;
     if (recurrenceType === "monthly") recurrenceConfig.monthDays = selectedMonthDays;
@@ -121,7 +132,7 @@ export function TaskFormDialog({ open, onOpenChange, task, submitting, onSubmit 
       repeatReminderEnabled: repeatEnabled,
       repeatReminderIntervalMinutes: repeatInterval,
       startDate,
-      endDate: endDate || null,
+      endDate: recurring && cutoffEnabled ? endDate : null,
     };
     if (lunar && missingDatePolicy === undefined) {
       const anchor = lunarDateParts(startDate);
@@ -209,29 +220,31 @@ export function TaskFormDialog({ open, onOpenChange, task, submitting, onSubmit 
             </Button>
           </fieldset>
           <FormFieldRow alignAt="sm" rowClassName="sm:grid-cols-2">
-            <FormField id="task-start-date" label={t("tasks.startDate")}>
+            <FormField id="task-start-date" label={t(recurring ? "tasks.startDate" : "tasks.reminderDate")}>
               {(field) => <DateOnlyPickerField id={field.id} value={startDate} onChange={(value) => {
                 if (!value) return;
                 setStartDate(value);
+                setCutoffError(null);
                 if (!lunar && recurrenceType === "monthly" && selectedMonthDays.length === 0 && Number(value.slice(8, 10)) > 28) toast.info(t("tasks.monthEndNotice"));
                 if (!lunar && recurrenceType === "yearly" && selectedYearDates.length === 0 && value.slice(5) === "02-29") toast.info(t("tasks.yearLeapNotice"));
-              }} placeholder={t("tasks.startDate")} />}
-            </FormField>
-            <FormField id="task-end-date" label={t("tasks.endDate")}>
-              {(field) => <DateOnlyPickerField id={field.id} minDate={startDate} value={endDate} onChange={(value) => setEndDate(value ?? "")} placeholder={t("tasks.endDate")} clearable />}
+              }} placeholder={t(recurring ? "tasks.startDate" : "tasks.reminderDate")} buttonClassName="h-auto min-h-16 bg-secondary py-3 hover:bg-secondary/80" />}
             </FormField>
             <FormField id="task-reminder-time" label={t("tasks.reminderTime")}>
               {(field) => <TimePicker id={field.id} value={reminderTime} onChange={setReminderTime} ariaLabel={t("tasks.reminderTime")} />}
             </FormField>
+          </FormFieldRow>
+          <p className="-mt-2 text-xs text-muted-foreground">{t(recurring ? "tasks.reminderRangeHelp" : "tasks.reminderDateHelp")}</p>
+          <section aria-label={t("tasks.repeat")} className="min-w-0 rounded-xl border border-border bg-muted/20 p-3 sm:p-4">
             <FormField id="task-recurrence" label={t("tasks.repeat")}>
               {(field) => (
                 <select
                   id={field.id}
-                  className="h-10 rounded-md border border-input bg-background px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   value={recurrenceType}
                   onChange={(event) => {
                     const nextType = event.target.value as TaskRecurrenceType;
                     setRecurrenceType(nextType);
+                    setCutoffError(null);
                     if (!lunarEnabled && nextType === "monthly" && monthEndWouldApply) toast.info(t("tasks.monthEndNotice"));
                     if (!lunarEnabled && nextType === "yearly" && yearLeapWouldApply) toast.info(t("tasks.yearLeapNotice"));
                   }}
@@ -240,7 +253,31 @@ export function TaskFormDialog({ open, onOpenChange, task, submitting, onSubmit 
                 </select>
               )}
             </FormField>
-          </FormFieldRow>
+            {recurring ? (
+              <div className="mt-4 border-t border-border pt-3">
+                <div className="flex items-center justify-between gap-4">
+                  <div>
+                    <Label htmlFor="task-cutoff-enabled">{t("tasks.enableCutoff")}</Label>
+                    <p className="mt-1 text-xs text-muted-foreground">{t(cutoffEnabled ? "tasks.cutoffEnabledHelp" : "tasks.cutoffDisabledHelp")}</p>
+                  </div>
+                  <Switch id="task-cutoff-enabled" checked={cutoffEnabled} aria-controls="task-cutoff-fields" aria-expanded={cutoffEnabled} onCheckedChange={(checked) => {
+                    setCutoffEnabled(checked);
+                    setCutoffError(null);
+                  }} />
+                </div>
+                {cutoffEnabled ? (
+                  <div id="task-cutoff-fields" className="mt-4 border-t border-border pt-3">
+                    <FormField id="task-end-date" label={t("tasks.endDate")} description={t("tasks.cutoffInclusiveHelp")} error={cutoffError}>
+                      {(field) => <DateOnlyPickerField id={field.id} minDate={startDate} value={endDate} describedBy={field.describedBy} invalid={field.invalid} onChange={(value) => {
+                        setEndDate(value ?? "");
+                        setCutoffError(null);
+                      }} placeholder={t("tasks.cutoffPlaceholder")} clearable />}
+                    </FormField>
+                  </div>
+                ) : null}
+              </div>
+            ) : null}
+          </section>
           {recurrenceType === "weekly" || recurrenceType === "monthly" || recurrenceType === "yearly" ? (
             <TaskRecurrenceDates
               recurrenceType={recurrenceType}

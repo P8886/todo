@@ -121,7 +121,7 @@ msgstr "Completed {count}"
 #. js-lingui-explicit-id
 #: src/i18n/descriptors/task.ts:11
 msgid "tasks.startDate"
-msgstr "Start date"
+msgstr "Reminder start date"
 
 #. js-lingui-explicit-id
 #: src/i18n/descriptors/task.ts:4
@@ -273,7 +273,7 @@ msgstr "Delete “{title}”? Its completion history will also be deleted."
 #. js-lingui-explicit-id
 #: src/i18n/descriptors/task.ts:12
 msgid "tasks.endDate"
-msgstr "End date (optional)"
+msgstr "Reminder cutoff date"
 
 #. js-lingui-explicit-id
 #: src/i18n/descriptors/task.ts:7
@@ -432,7 +432,7 @@ msgstr "Select yearly reminder dates"
 #. js-lingui-explicit-id
 #: src/i18n/descriptors/task.ts:36
 msgid "tasks.startDateAnchorHint"
-msgstr "If none are selected, repeat on the corresponding day of the start date."
+msgstr "If no dates are selected, use the corresponding day of the reminder start date."
 
 #. js-lingui-explicit-id
 #: src/i18n/descriptors/task.ts:37
@@ -593,7 +593,7 @@ msgstr "Reminder dates"
 
 #. js-lingui-explicit-id
 msgid "tasks.followStartDate"
-msgstr "Follows the start date"
+msgstr "Follows the reminder start date"
 
 #. js-lingui-explicit-id
 msgid "tasks.customDatesCount"
@@ -638,3 +638,43 @@ msgstr "Each lunar month on {days}"
 #. js-lingui-explicit-id
 msgid "tasks.summaryYearly"
 msgstr "Yearly on {dates}"
+
+#. js-lingui-explicit-id
+msgid "tasks.reminderDate"
+msgstr "Reminder date"
+
+#. js-lingui-explicit-id
+msgid "tasks.reminderDateHelp"
+msgstr "Remind on the selected date and time."
+
+#. js-lingui-explicit-id
+msgid "tasks.reminderRangeHelp"
+msgstr "From this date, follow the recurrence and date rules below."
+
+#. js-lingui-explicit-id
+msgid "tasks.enableCutoff"
+msgstr "Set a reminder cutoff date"
+
+#. js-lingui-explicit-id
+msgid "tasks.cutoffDisabledHelp"
+msgstr "Without a cutoff date, reminders continue on the selected recurrence."
+
+#. js-lingui-explicit-id
+msgid "tasks.cutoffEnabledHelp"
+msgstr "Set the last day of this reminder schedule."
+
+#. js-lingui-explicit-id
+msgid "tasks.cutoffInclusiveHelp"
+msgstr "The cutoff date is included; no reminders are sent after it."
+
+#. js-lingui-explicit-id
+msgid "tasks.cutoffPlaceholder"
+msgstr "Choose a cutoff date"
+
+#. js-lingui-explicit-id
+msgid "tasks.cutoffDateRequired"
+msgstr "Choose a reminder cutoff date or turn this option off."
+
+#. js-lingui-explicit-id
+msgid "tasks.cutoffBeforeStart"
+msgstr "The reminder cutoff date cannot be before the reminder start date."

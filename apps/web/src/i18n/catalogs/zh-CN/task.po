@@ -121,7 +121,7 @@ msgstr "已完成 {count}"
 #. js-lingui-explicit-id
 #: src/i18n/descriptors/task.ts:11
 msgid "tasks.startDate"
-msgstr "开始日期"
+msgstr "提醒起始日期"
 
 #. js-lingui-explicit-id
 #: src/i18n/descriptors/task.ts:4
@@ -273,7 +273,7 @@ msgstr "确定删除“{title}”吗？完成历史也会一并删除。"
 #. js-lingui-explicit-id
 #: src/i18n/descriptors/task.ts:12
 msgid "tasks.endDate"
-msgstr "结束日期（可选）"
+msgstr "提醒截止日期"
 
 #. js-lingui-explicit-id
 #: src/i18n/descriptors/task.ts:7
@@ -432,7 +432,7 @@ msgstr "选择每年提醒日期"
 #. js-lingui-explicit-id
 #: src/i18n/descriptors/task.ts:36
 msgid "tasks.startDateAnchorHint"
-msgstr "未选择时，按开始日期在该周期内的日期重复。"
+msgstr "未指定日期时，沿用提醒起始日期在该周期内的日期。"
 
 #. js-lingui-explicit-id
 #: src/i18n/descriptors/task.ts:37
@@ -593,7 +593,7 @@ msgstr "提醒日期"
 
 #. js-lingui-explicit-id
 msgid "tasks.followStartDate"
-msgstr "跟随开始日期"
+msgstr "跟随提醒起始日期"
 
 #. js-lingui-explicit-id
 msgid "tasks.customDatesCount"
@@ -638,3 +638,43 @@ msgstr "每个农历月 {days}"
 #. js-lingui-explicit-id
 msgid "tasks.summaryYearly"
 msgstr "每年 {dates}"
+
+#. js-lingui-explicit-id
+msgid "tasks.reminderDate"
+msgstr "提醒日期"
+
+#. js-lingui-explicit-id
+msgid "tasks.reminderDateHelp"
+msgstr "在所选日期和时间提醒。"
+
+#. js-lingui-explicit-id
+msgid "tasks.reminderRangeHelp"
+msgstr "从这天起，按下方周期和日期规则提醒。"
+
+#. js-lingui-explicit-id
+msgid "tasks.enableCutoff"
+msgstr "设置提醒截止日期"
+
+#. js-lingui-explicit-id
+msgid "tasks.cutoffDisabledHelp"
+msgstr "不设置则按周期持续提醒。"
+
+#. js-lingui-explicit-id
+msgid "tasks.cutoffEnabledHelp"
+msgstr "为这项提醒计划设定最后一天。"
+
+#. js-lingui-explicit-id
+msgid "tasks.cutoffInclusiveHelp"
+msgstr "提醒范围包含截止当天，之后不再提醒。"
+
+#. js-lingui-explicit-id
+msgid "tasks.cutoffPlaceholder"
+msgstr "请选择截止日期"
+
+#. js-lingui-explicit-id
+msgid "tasks.cutoffDateRequired"
+msgstr "请选择提醒截止日期，或关闭此选项。"
+
+#. js-lingui-explicit-id
+msgid "tasks.cutoffBeforeStart"
+msgstr "提醒截止日期不能早于提醒起始日期。"
