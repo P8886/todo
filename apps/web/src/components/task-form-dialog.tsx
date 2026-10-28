@@ -68,7 +68,7 @@ export function TaskFormDialog({ open, onOpenChange, task, submitting, onSubmit 
   const [pendingBody, setPendingBody] = useState<TaskCreateBody | null>(null);
   const lunar = lunarEnabled && (recurrenceType === "monthly" || recurrenceType === "yearly");
   const [repeatEnabled, setRepeatEnabled] = useState(false);
-  const [repeatInterval, setRepeatInterval] = useState(5);
+  const [repeatInterval, setRepeatInterval] = useState("30");
   const monthEndWouldApply = selectedMonthDays.length > 0
     ? selectedMonthDays.some((day) => day > 28)
     : Number(startDate.slice(8, 10)) > 28;
@@ -99,7 +99,7 @@ export function TaskFormDialog({ open, onOpenChange, task, submitting, onSubmit 
     setMissingDateOpen(false);
     setPendingBody(null);
     setRepeatEnabled(task?.repeatReminderEnabled ?? false);
-    setRepeatInterval(task?.repeatReminderIntervalMinutes ?? 5);
+    setRepeatInterval(String(task?.repeatReminderIntervalMinutes ?? 30));
   }, [open, task, today]);
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
@@ -130,7 +130,7 @@ export function TaskFormDialog({ open, onOpenChange, task, submitting, onSubmit 
       recurrenceType,
       recurrenceConfig,
       repeatReminderEnabled: repeatEnabled,
-      repeatReminderIntervalMinutes: repeatInterval,
+      repeatReminderIntervalMinutes: Number(repeatInterval || "30"),
       startDate,
       endDate: recurring && cutoffEnabled ? endDate : null,
     };
@@ -328,7 +328,7 @@ export function TaskFormDialog({ open, onOpenChange, task, submitting, onSubmit 
                   min={1}
                   max={1440}
                   value={repeatInterval}
-                  onChange={(event) => setRepeatInterval(Number(event.target.value))}
+                  onChange={(event) => setRepeatInterval(event.target.value.replace(/^0+(?=\d)/, ""))}
                   required
                 />
               </div>
@@ -353,8 +353,9 @@ export function TaskFormDialog({ open, onOpenChange, task, submitting, onSubmit 
                 minDate={task.startDate}
                 maxDate={task.endDate ?? undefined}
               />
-              <label className="flex items-center gap-2 text-sm">
+              <label className="flex cursor-pointer items-center gap-2 text-sm">
                 <Checkbox
+                  className="cursor-pointer"
                   checked={completion !== undefined}
                   disabled={!canComplete || completionsQuery.isPending || completionsQuery.isError || setCompleted.isPending}
                   onCheckedChange={(checked) => {

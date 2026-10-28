@@ -26,6 +26,7 @@ export function TaskSubtaskChecklist({ task, occurrenceDate, disabled, showOccur
         {task.subtasks.map((item) => (
           <label key={item.id} className="flex items-center gap-2 text-sm">
             <Checkbox
+              className="cursor-pointer"
               checked={completedIds.has(item.id)}
               disabled={disabled || query.isPending || query.isError || setCompleted.isPending}
               onCheckedChange={(checked) => {

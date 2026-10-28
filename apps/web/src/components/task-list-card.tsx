@@ -71,7 +71,7 @@ export function TaskListCard({ task, occurrence, todayOccurrence, completedOccur
       <div className="flex items-start gap-3">
         {occurrence && onCompletedChange ? (
           <Checkbox
-            className="mt-1 h-5 w-5"
+            className="mt-1 h-5 w-5 cursor-pointer"
             checked={occurrence.completed}
             disabled={busy}
             aria-label={occurrence.completed ? t("tasks.markIncomplete") : t("tasks.markComplete")}

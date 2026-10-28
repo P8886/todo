@@ -37,7 +37,7 @@ describe("TaskFormDialog", () => {
 
   it("keeps the lunar switch off by default and hides it when lunar display is disabled", () => {
     const view = render(<TaskFormDialog open onOpenChange={vi.fn()} task={null} submitting={false} onSubmit={vi.fn()} />);
-    fireEvent.change(screen.getByLabelText("重复周期"), { target: { value: "monthly" } });
+    fireEvent.change(screen.getByRole("combobox", { name: "重复周期" }), { target: { value: "monthly" } });
     expect(screen.queryByRole("switch", { name: "农历" })).not.toBeInTheDocument();
     mocks.showLunarCalendar = true;
     view.rerender(<TaskFormDialog open onOpenChange={vi.fn()} task={null} submitting={false} onSubmit={vi.fn()} />);
@@ -51,7 +51,7 @@ describe("TaskFormDialog", () => {
     const onSubmit = vi.fn<(body: TaskCreateBody) => Promise<void>>().mockResolvedValue(undefined);
     const view = render(<TaskFormDialog open onOpenChange={vi.fn()} task={null} submitting={false} onSubmit={onSubmit} />);
     fireEvent.change(screen.getByLabelText("标题"), { target: { value: "Lunar month end" } });
-    fireEvent.change(screen.getByLabelText("重复周期"), { target: { value: "monthly" } });
+    fireEvent.change(screen.getByRole("combobox", { name: "重复周期" }), { target: { value: "monthly" } });
     fireEvent.click(screen.getByRole("switch", { name: "农历" }));
     fireEvent.click(screen.getByRole("button", { name: "选择日期" }));
     expect(screen.queryByRole("button", { name: "31 日" })).not.toBeInTheDocument();
@@ -75,7 +75,7 @@ describe("TaskFormDialog", () => {
     const onSubmit = vi.fn<(body: TaskCreateBody) => Promise<void>>().mockResolvedValue(undefined);
     render(<TaskFormDialog open onOpenChange={vi.fn()} task={null} submitting={false} onSubmit={onSubmit} />);
     fireEvent.change(screen.getByLabelText("标题"), { target: { value: "Leap birthday" } });
-    fireEvent.change(screen.getByLabelText("重复周期"), { target: { value: "yearly" } });
+    fireEvent.change(screen.getByRole("combobox", { name: "重复周期" }), { target: { value: "yearly" } });
     fireEvent.click(screen.getByRole("switch", { name: "农历" }));
     fireEvent.click(screen.getByRole("button", { name: "选择日期" }));
     fireEvent.click(screen.getByRole("button", { name: "月份" }));
@@ -94,7 +94,7 @@ describe("TaskFormDialog", () => {
       ...task, startDate: "2026-01-31", occurrenceDate: "2026-01-31", recurrenceType: "none", nextOccurrenceDate: null,
     };
     render(<TaskFormDialog open onOpenChange={vi.fn()} task={monthlyTask} submitting={false} onSubmit={vi.fn()} />);
-    fireEvent.change(screen.getByLabelText("重复周期"), { target: { value: "monthly" } });
+    fireEvent.change(screen.getByRole("combobox", { name: "重复周期" }), { target: { value: "monthly" } });
     const notice = "所选日期在短月不存在时，会在当月最后一天提醒（例如 31 日在 2 月为 28 日或 29 日）。";
     expect(mocks.notice).toHaveBeenCalledWith(notice);
     expect(screen.getByRole("status")).toHaveTextContent(notice);
@@ -104,7 +104,7 @@ describe("TaskFormDialog", () => {
     const onSubmit = vi.fn<(body: TaskCreateBody) => Promise<void>>().mockResolvedValue(undefined);
     render(<TaskFormDialog open onOpenChange={vi.fn()} task={null} submitting={false} onSubmit={onSubmit} />);
     fireEvent.change(screen.getByLabelText("标题"), { target: { value: "Weekly check-in" } });
-    fireEvent.change(screen.getByLabelText("重复周期"), { target: { value: "weekly" } });
+    fireEvent.change(screen.getByRole("combobox", { name: "重复周期" }), { target: { value: "weekly" } });
     fireEvent.click(screen.getByRole("button", { name: "选择日期" }));
     fireEvent.click(screen.getByRole("button", { name: "周二" }));
     fireEvent.click(screen.getByRole("button", { name: "周四" }));
@@ -133,7 +133,7 @@ describe("TaskFormDialog", () => {
     const onSubmit = vi.fn<(body: TaskCreateBody) => Promise<void>>().mockResolvedValue(undefined);
     render(<TaskFormDialog open onOpenChange={vi.fn()} task={null} submitting={false} onSubmit={onSubmit} />);
     fireEvent.change(screen.getByLabelText("标题"), { target: { value: "Yearly check-in" } });
-    fireEvent.change(screen.getByLabelText("重复周期"), { target: { value: "yearly" } });
+    fireEvent.change(screen.getByRole("combobox", { name: "重复周期" }), { target: { value: "yearly" } });
     fireEvent.click(screen.getByRole("button", { name: "选择日期" }));
     fireEvent.click(screen.getByRole("button", { name: "月份" }));
     fireEvent.click(screen.getByRole("button", { name: "2 月", exact: true }));
@@ -153,7 +153,7 @@ describe("TaskFormDialog", () => {
     const onSubmit = vi.fn<(body: TaskCreateBody) => Promise<void>>().mockResolvedValue(undefined);
     render(<TaskFormDialog open onOpenChange={vi.fn()} task={null} submitting={false} onSubmit={onSubmit} />);
     fireEvent.change(screen.getByLabelText("标题"), { target: { value: "Monthly routine" } });
-    fireEvent.change(screen.getByLabelText("重复周期"), { target: { value: "monthly" } });
+    fireEvent.change(screen.getByRole("combobox", { name: "重复周期" }), { target: { value: "monthly" } });
     expect(screen.getByText("每月 27 日")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "选择日期" }));
     fireEvent.click(screen.getByRole("button", { name: "1 日", exact: true }));
@@ -217,7 +217,7 @@ describe("TaskFormDialog", () => {
     expect(screen.getByText("提醒日期", { exact: true })).toBeInTheDocument();
     expect(screen.queryByRole("switch", { name: "设置提醒截止日期" })).not.toBeInTheDocument();
     fireEvent.change(screen.getByLabelText("标题"), { target: { value: "Daily reminder" } });
-    fireEvent.change(screen.getByLabelText("重复周期"), { target: { value: "daily" } });
+    fireEvent.change(screen.getByRole("combobox", { name: "重复周期" }), { target: { value: "daily" } });
     expect(screen.getByText("提醒起始日期", { exact: true })).toBeInTheDocument();
     expect(screen.getByRole("switch", { name: "设置提醒截止日期" })).not.toBeChecked();
     expect(document.getElementById("task-end-date")).toBeNull();
@@ -251,15 +251,43 @@ describe("TaskFormDialog", () => {
   it("omits the hidden cutoff for a one-time reminder while retaining it if the user switches back", async () => {
     const onSubmit = vi.fn<(body: TaskCreateBody) => Promise<void>>().mockResolvedValue(undefined);
     render(<TaskFormDialog open onOpenChange={vi.fn()} task={{ ...task, endDate: "2026-10-10" }} submitting={false} onSubmit={onSubmit} />);
-    fireEvent.change(screen.getByLabelText("重复周期"), { target: { value: "none" } });
+    fireEvent.change(screen.getByRole("combobox", { name: "重复周期" }), { target: { value: "none" } });
     expect(screen.queryByRole("switch", { name: "设置提醒截止日期" })).not.toBeInTheDocument();
     expect(document.getElementById("task-end-date")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "保存" }));
     await waitFor(() => expect(onSubmit).toHaveBeenLastCalledWith(expect.objectContaining({ recurrenceType: "none", endDate: null })));
-    fireEvent.change(screen.getByLabelText("重复周期"), { target: { value: "weekly" } });
+    fireEvent.change(screen.getByRole("combobox", { name: "重复周期" }), { target: { value: "weekly" } });
     expect(screen.getByRole("switch", { name: "设置提醒截止日期" })).toBeChecked();
     fireEvent.click(screen.getByRole("button", { name: "保存" }));
     await waitFor(() => expect(onSubmit).toHaveBeenLastCalledWith(expect.objectContaining({ recurrenceType: "weekly", endDate: "2026-10-10" })));
+  });
+
+  it("lets the reminder interval be cleared and retyped without a leading zero", async () => {
+    const onSubmit = vi.fn<(body: TaskCreateBody) => Promise<void>>().mockResolvedValue(undefined);
+    render(<TaskFormDialog open onOpenChange={vi.fn()} task={null} submitting={false} onSubmit={onSubmit} />);
+    fireEvent.change(screen.getByLabelText("标题"), { target: { value: "Interval check" } });
+    fireEvent.click(screen.getByRole("switch", { name: "未完成重复提醒" }));
+    const interval = screen.getByRole("spinbutton", { name: "提醒间隔（分钟）" });
+    expect(interval).toHaveValue(30);
+    fireEvent.change(interval, { target: { value: "0" } });
+    fireEvent.change(interval, { target: { value: "" } });
+    expect(interval).toHaveValue(null);
+    expect(interval).toBeInvalid();
+    fireEvent.click(screen.getByRole("button", { name: "保存" }));
+    expect(onSubmit).not.toHaveBeenCalled();
+    fireEvent.change(interval, { target: { value: "0111" } });
+    expect(interval).toHaveValue(111);
+    expect(interval).toHaveProperty("value", "111");
+    fireEvent.click(screen.getByRole("button", { name: "保存" }));
+    await waitFor(() => expect(onSubmit).toHaveBeenLastCalledWith(expect.objectContaining({
+      repeatReminderEnabled: true, repeatReminderIntervalMinutes: 111,
+    })));
+    fireEvent.change(interval, { target: { value: "" } });
+    fireEvent.click(screen.getByRole("switch", { name: "未完成重复提醒" }));
+    fireEvent.click(screen.getByRole("button", { name: "保存" }));
+    await waitFor(() => expect(onSubmit).toHaveBeenLastCalledWith(expect.objectContaining({
+      repeatReminderEnabled: false, repeatReminderIntervalMinutes: 30,
+    })));
   });
 
   it("creates named subtasks under one parent task", async () => {
