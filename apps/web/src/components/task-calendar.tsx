@@ -1,8 +1,10 @@
-import { lazy, Suspense, useMemo, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import type { ApiTask, ApiTaskCompletion, ApiTaskOccurrence, TaskCreateBody } from '@renewlet/shared/schemas/tasks';
-import { isTaskOccurrenceOnDate } from '@renewlet/shared/tasks';
+import { isTaskOccurrenceOnDate, taskScheduleOccurrence } from '@renewlet/shared/tasks';
 import { Button } from '@/components/ui/button';
-import { ChevronLeft, ChevronRight, CalendarDays } from 'lucide-react';
+import { Label } from '@/components/ui/label';
+import { Switch } from '@/components/ui/switch';
+import { Check, ChevronLeft, ChevronRight, CalendarDays } from 'lucide-react';
 import { TaskListCard } from '@/components/task-list-card';
 import { toast } from '@/components/ui/sonner';
 import { useMediaQuery } from '@/hooks/use-media-query';
@@ -37,7 +39,11 @@ export function TaskCalendar({ currentMonth, onCurrentMonthChange }: { currentMo
   const tasks = tasksQuery.data ?? EMPTY_TASKS;
   const taskCompletions = taskCompletionsQuery.data ?? EMPTY_TASK_COMPLETIONS;
   const [dayListOpen, setDayListOpen] = useState(false);
-  const [selectedDay, setSelectedDay] = useState<{ date: Date; tasks: ApiTaskOccurrence[] } | null>(null);
+  const [selectedDay, setSelectedDay] = useState<Date | null>(null);
+  const [showCompleted, setShowCompleted] = useState(true);
+  const [now, setNow] = useState(() => Date.now());
+  const desktopGridRef = useRef<HTMLDivElement>(null);
+  const [calendarRowHeight, setCalendarRowHeight] = useState(120);
   const [taskDialogOpen, setTaskDialogOpen] = useState(false);
   const [editingTask, setEditingTask] = useState<ApiTask | ApiTaskOccurrence | null>(null);
   const [yearPickerOpen, setYearPickerOpen] = useState(false);
@@ -52,10 +58,29 @@ export function TaskCalendar({ currentMonth, onCurrentMonthChange }: { currentMo
     [formatDateTime],
   );
 
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 30_000);
+    return () => window.clearInterval(timer);
+  }, []);
+
   const calendarDays = useMemo(() => eachDayOfInterval({
     start: startOfWeek(startOfMonth(currentMonth), { weekStartsOn: 1 }),
     end: endOfWeek(endOfMonth(currentMonth), { weekStartsOn: 1 }),
   }), [currentMonth]);
+  const calendarWeekCount = calendarDays.length / 7;
+  useEffect(() => {
+    const grid = desktopGridRef.current;
+    if (isMobileCalendar || !grid) return;
+    const updateRowHeight = () => setCalendarRowHeight((grid.clientHeight - calendarWeekCount + 1) / calendarWeekCount);
+    updateRowHeight();
+    const observer = new ResizeObserver(updateRowHeight);
+    observer.observe(grid);
+    return () => observer.disconnect();
+  }, [calendarWeekCount, isMobileCalendar]);
+  // 每格为日期栏保留 34px，额外留出“更多”时再预留 18px；事项行连同间距占 24px。
+  const previewCapacity = Math.min(3, Math.max(0, Math.floor((calendarRowHeight - 34) / 24)));
+  const previewCapacityWithMore = Math.min(3, Math.max(0, Math.floor((calendarRowHeight - 52) / 24)));
+
   const taskOccurrencesByDate = useMemo(() => {
     const completionByOccurrence = new Map<string, ApiTaskCompletion>();
     for (const completion of taskCompletions) {
@@ -84,26 +109,39 @@ export function TaskCalendar({ currentMonth, onCurrentMonthChange }: { currentMo
     return map;
   }, [calendarDays, tasks, taskCompletions]);
 
-  const monthlySummary = useMemo(() => ({ taskOccurrencesCount: calendarDays
-    .filter((day) => isSameMonth(day, currentMonth))
-    .reduce((count, day) => count + (taskOccurrencesByDate.get(format(day, 'yyyy-MM-dd'))?.length ?? 0), 0)
-  }), [calendarDays, currentMonth, taskOccurrencesByDate]);
-  const monthlyTaskAgendaGroups = useMemo(() => {
-    return calendarDays
+  const monthlySummary = useMemo(() => {
+    const monthTasks = calendarDays
       .filter((day) => isSameMonth(day, currentMonth))
-      .map((day) => {
-        const dateKey = format(day, 'yyyy-MM-dd');
-        return { date: day, dateKey, tasks: taskOccurrencesByDate.get(dateKey) ?? [] };
-      })
-      .filter((group) => group.tasks.length > 0);
+      .flatMap((day) => taskOccurrencesByDate.get(format(day, 'yyyy-MM-dd')) ?? []);
+    return {
+      taskOccurrencesCount: monthTasks.length,
+      completedCount: monthTasks.filter((task) => task.completed).length,
+    };
   }, [calendarDays, currentMonth, taskOccurrencesByDate]);
+  const selectedDayKey = selectedDay ? format(selectedDay, 'yyyy-MM-dd') : null;
+  const selectedDayTasks = (selectedDayKey ? taskOccurrencesByDate.get(selectedDayKey) ?? [] : [])
+    .filter((task) => showCompleted || !task.completed);
+  const mobileAgendaGroups = useMemo(() => calendarDays
+    .filter((day) => selectedDayKey ? format(day, 'yyyy-MM-dd') === selectedDayKey : isSameMonth(day, currentMonth))
+    .map((day) => {
+      const dateKey = format(day, 'yyyy-MM-dd');
+      return { date: day, dateKey, tasks: (taskOccurrencesByDate.get(dateKey) ?? []).filter((task) => showCompleted || !task.completed) };
+    })
+    .filter((group) => group.tasks.length > 0), [calendarDays, currentMonth, selectedDayKey, showCompleted, taskOccurrencesByDate]);
+  const mobileAgendaCount = mobileAgendaGroups.reduce((count, group) => count + group.tasks.length, 0);
+  let mobileAgendaEmptyText = t(showCompleted ? "calendar.mobileTaskAgendaEmpty" : "calendar.monthPendingTasksEmpty");
+  if (selectedDay) mobileAgendaEmptyText = t(showCompleted ? "calendar.dayTasksEmpty" : "calendar.dayPendingTasksEmpty");
 
-  const goToPreviousMonth = () => onCurrentMonthChange(subMonths(currentMonth, 1));
-  const goToNextMonth = () => onCurrentMonthChange(addMonths(currentMonth, 1));
-  const goToToday = () => onCurrentMonthChange(new Date());
+  const handleMonthChange = (month: Date) => {
+    onCurrentMonthChange(month);
+    setSelectedDay(null);
+  };
+  const goToPreviousMonth = () => handleMonthChange(subMonths(currentMonth, 1));
+  const goToNextMonth = () => handleMonthChange(addMonths(currentMonth, 1));
+  const goToToday = () => handleMonthChange(new Date());
 
-  const handleShowDayList = (date: Date, tasks: ApiTaskOccurrence[]) => {
-    setSelectedDay({ date, tasks });
+  const handleShowDayList = (date: Date) => {
+    setSelectedDay(date);
     setDayListOpen(true);
   };
   const handleEditTask = (task: ApiTask | ApiTaskOccurrence) => {
@@ -130,9 +168,9 @@ export function TaskCalendar({ currentMonth, onCurrentMonthChange }: { currentMo
 
   return (
     <>
-      <div className="min-w-0 rounded-xl border border-border bg-card p-4 shadow-card sm:p-6">
+      <div className="min-w-0 rounded-xl border border-border bg-card p-4 shadow-card sm:flex sm:min-h-0 sm:flex-1 sm:flex-col">
         {/* 顶部栏 */}
-        <div className="mb-5 flex flex-col gap-3 sm:mb-6 sm:flex-row sm:items-center sm:justify-between">
+        <div className="mb-5 flex flex-col gap-3 sm:mb-3 sm:shrink-0 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-2">
             <CalendarDays className="h-5 w-5 text-primary" />
             <h3 className="text-lg font-semibold text-foreground">{t("calendar.title")}</h3>
@@ -142,7 +180,7 @@ export function TaskCalendar({ currentMonth, onCurrentMonthChange }: { currentMo
               variant="ghost"
               size="sm"
               onClick={goToToday}
-              className="text-xs text-muted-foreground hover:text-foreground"
+              className="h-8 border border-border px-3 text-xs text-muted-foreground hover:text-foreground"
             >
               {t("common.today")}
             </Button>
@@ -183,7 +221,7 @@ export function TaskCalendar({ currentMonth, onCurrentMonthChange }: { currentMo
                       className="h-7 text-xs text-primary hover:text-primary"
                       onClick={() => {
                         const today = new Date();
-                        onCurrentMonthChange(today);
+                        handleMonthChange(today);
                         setYearRangeStart(Math.floor(today.getFullYear() / 12) * 12);
                         setYearPickerOpen(false);
                       }}
@@ -208,7 +246,7 @@ export function TaskCalendar({ currentMonth, onCurrentMonthChange }: { currentMo
                         <button
                           key={year}
                           onClick={() => {
-                            onCurrentMonthChange(setYear(currentMonth, year));
+                            handleMonthChange(setYear(currentMonth, year));
                             setYearPickerOpen(false);
                           }}
                           className={cn(
@@ -245,7 +283,7 @@ export function TaskCalendar({ currentMonth, onCurrentMonthChange }: { currentMo
                       size="sm"
                       className="h-7 text-xs text-primary hover:text-primary"
                       onClick={() => {
-                        onCurrentMonthChange(new Date());
+                        handleMonthChange(new Date());
                         setMonthPickerOpen(false);
                       }}
                     >
@@ -261,7 +299,7 @@ export function TaskCalendar({ currentMonth, onCurrentMonthChange }: { currentMo
                         <button
                           key={month}
                           onClick={() => {
-                            onCurrentMonthChange(setMonth(currentMonth, index));
+                            handleMonthChange(setMonth(currentMonth, index));
                             setMonthPickerOpen(false);
                           }}
                           className={cn(
@@ -294,12 +332,24 @@ export function TaskCalendar({ currentMonth, onCurrentMonthChange }: { currentMo
           </div>
         </div>
 
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3 sm:mb-2 sm:shrink-0">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-muted-foreground sm:gap-x-4 sm:text-xs">
+            <span className="inline-flex items-center gap-1.5"><span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-task-pending" />{t("calendar.pendingTasks")}</span>
+            <span className="inline-flex items-center gap-1.5"><span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-task-overdue" />{t("tasks.scheduledTimePassed")}</span>
+            <span className="inline-flex items-center gap-1.5"><span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-muted-foreground" />{t("calendar.completedTasks")}</span>
+          </div>
+          <div className="flex items-center gap-2">
+            <Label htmlFor="calendar-show-completed" className="text-[11px] font-normal text-muted-foreground sm:text-xs">{t("calendar.showCompleted")}</Label>
+            <Switch id="calendar-show-completed" checked={showCompleted} onCheckedChange={setShowCompleted} />
+          </div>
+        </div>
+
         {/* 星期标题 */}
-        <div className="mb-2 grid grid-cols-7">
+        <div className="mb-2 grid grid-cols-7 sm:mb-1 sm:shrink-0">
           {weekdayLabels.map((day) => (
             <div
               key={day}
-              className="py-2 text-center text-[11px] font-medium text-muted-foreground sm:text-xs"
+              className="py-2 text-center text-[11px] font-medium text-muted-foreground sm:py-1 sm:text-xs"
             >
               {day}
             </div>
@@ -307,163 +357,110 @@ export function TaskCalendar({ currentMonth, onCurrentMonthChange }: { currentMo
         </div>
 
         {isMobileCalendar ? (
-          <>
-            {/* 移动端月历概览：只展示事件指示，完整信息放到下方列表。 */}
-            <div className="grid min-w-0 grid-cols-7 gap-1">
-              {calendarDays.map((day) => {
-                const dateKey = format(day, 'yyyy-MM-dd');
-                const dayTasks = taskOccurrencesByDate.get(dateKey) ?? [];
-                const isCurrentMonth = isSameMonth(day, currentMonth);
-                const isDayToday = isToday(day);
-                const dayLabel = formatDateTime(day, { month: "short", day: "numeric" });
-                const dayEventCount = dayTasks.length;
-                const hasEvents = dayEventCount > 0;
-                const dayContent = (
-                  <>
-                    <span
-                      className={cn(
-                        "flex h-7 w-7 items-center justify-center rounded-full text-xs font-medium",
-                        isDayToday && "bg-primary text-primary-foreground font-semibold",
-                        !isDayToday && isCurrentMonth && "text-foreground",
-                        !isDayToday && !isCurrentMonth && "text-muted-foreground/45",
-                      )}
-                    >
-                      {format(day, 'd')}
-                    </span>
-                    <span className="flex h-4 items-center justify-center gap-1">
-                      {hasEvents ? <span className={cn("h-1.5 w-1.5 rounded-full", "bg-amber-500")} aria-hidden="true" /> : null}
-                    </span>
-                  </>
-                );
-
-                if (!hasEvents) {
-                  return (
-                    <div
-                      key={dateKey}
-                      className={cn(
-                        "flex min-h-11 flex-col items-center justify-center rounded-lg transition-colors",
-                        isCurrentMonth ? "bg-secondary/30" : "bg-muted/20",
-                      )}
-                    >
-                      {dayContent}
-                    </div>
-                  );
-                }
-
-                return (
-                  <button
-                    key={dateKey}
-                    type="button"
-                    aria-label={t("calendar.dayRenewalCount", { date: dayLabel, count: dayEventCount })}
-                    onClick={() => handleShowDayList(day, dayTasks)}
-                    className={cn(
-                      "flex min-h-11 flex-col items-center justify-center rounded-lg border border-border bg-secondary/40 transition-colors hover:border-primary/40 hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
-                      !isCurrentMonth && "bg-muted/30",
-                    )}
-                  >
-                    {dayContent}
-                  </button>
-                );
-              })}
-            </div>
-
-              <div className="mt-5 min-w-0 max-w-full border-t border-border pt-4" data-testid="calendar-mobile-task-agenda">
-                <div className="mb-3 flex min-w-0 items-center justify-between gap-3">
-                  <h4 className="min-w-0 truncate text-sm font-semibold text-foreground">{t("calendar.taskReminders")}</h4>
-                  <span className="shrink-0 text-xs text-muted-foreground">{monthlySummary.taskOccurrencesCount}</span>
-                </div>
-                {monthlyTaskAgendaGroups.length > 0 ? (
-                <div className="grid min-w-0 max-w-full grid-cols-1 gap-4">
-                  {monthlyTaskAgendaGroups.map((group) => (
-                    <section key={group.dateKey} className="grid min-w-0 max-w-full grid-cols-1 gap-2">
-                      <div className="flex min-w-0 items-center justify-between gap-3 text-xs">
-                        <span className="min-w-0 truncate font-medium text-muted-foreground">
-                          {formatDateTime(group.date, { month: "short", day: "numeric", weekday: "short" })}
-                        </span>
-                        <span className="shrink-0 text-amber-600 dark:text-amber-300">{group.tasks.length}</span>
-                      </div>
-                      <div className="grid min-w-0 max-w-full grid-cols-1 gap-2">
-                        {group.tasks.map((task) => (
-                          <TaskListCard
-                            key={`${task.id}:${task.occurrenceDate}`}
-                            task={task}
-                            occurrence={task}
-                            onEdit={() => handleEditTask(task)}
-                          />
-                        ))}
-                      </div>
-                    </section>
-                  ))}
-                </div>
-                ) : (
-                  <div className="flex min-h-32 flex-col items-center justify-center rounded-lg border border-dashed border-border bg-secondary/30 px-4 text-center">
-                    <CalendarDays className="mb-3 h-6 w-6 text-muted-foreground" />
-                    <p className="text-sm text-muted-foreground">{t("calendar.mobileTaskAgendaEmpty")}</p>
-                  </div>
-                )}
-              </div>
-          </>
-        ) : (
-          /* 日历网格 */
-          <div className="grid grid-cols-7 gap-px overflow-hidden rounded-lg bg-border/50">
+          <div className="grid min-w-0 grid-cols-7 gap-1" data-testid="calendar-month-grid">
             {calendarDays.map((day) => {
               const dateKey = format(day, 'yyyy-MM-dd');
-              const dayTasks = taskOccurrencesByDate.get(dateKey) ?? [];
+              const dayTasks = (taskOccurrencesByDate.get(dateKey) ?? [])
+                .filter((task) => showCompleted || !task.completed)
+                .sort((left, right) => Number(left.completed) - Number(right.completed) || left.reminderTime.localeCompare(right.reminderTime));
               const isCurrentMonth = isSameMonth(day, currentMonth);
               const isDayToday = isToday(day);
-
+              const selected = dateKey === selectedDayKey;
+              const dayLabel = formatDateTime(day, { month: "short", day: "numeric" });
               return (
-                <div
+                <button
                   key={dateKey}
+                  type="button"
+                  aria-label={t("calendar.dayRenewalCount", { date: dayLabel, count: dayTasks.length })}
+                  aria-pressed={selected}
+                  onClick={() => setSelectedDay((current) => current && format(current, 'yyyy-MM-dd') === dateKey ? null : day)}
                   className={cn(
-                    "min-h-20 bg-card p-1.5 transition-colors",
-                    !isCurrentMonth && "bg-muted/30"
+                    "flex min-h-16 min-w-0 cursor-pointer flex-col items-center justify-center rounded-md border border-transparent transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                    selected && "border-primary/60 bg-primary/10",
+                    !isCurrentMonth && "opacity-60",
                   )}
                 >
-                  {/* 日期数字 */}
-                  <div className="mb-1 flex justify-end">
-                    <span
-                      className={cn(
-                        "flex h-6 w-6 items-center justify-center rounded-full text-xs",
-                        isDayToday && "bg-primary text-primary-foreground font-semibold",
-                        !isDayToday && isCurrentMonth && "text-foreground",
-                        !isDayToday && !isCurrentMonth && "text-muted-foreground/50"
-                      )}
+                  <span className={cn("flex h-7 w-7 items-center justify-center rounded-full text-sm", isDayToday && "bg-primary font-semibold text-primary-foreground", !isDayToday && !isCurrentMonth && "text-muted-foreground")}>
+                    {format(day, 'd')}
+                  </span>
+                  <span className="flex h-4 items-center justify-center gap-1" aria-hidden="true">
+                    {dayTasks.slice(0, 3).map((task) => {
+                      const overdue = !task.completed && now > Date.parse(taskScheduleOccurrence(task, task.occurrenceDate).scheduledInstantUtc);
+                      return <span key={task.id} className={cn("h-1 w-1 rounded-full", task.completed && "bg-muted-foreground", overdue && "bg-task-overdue", !task.completed && !overdue && "bg-task-pending")} />;
+                    })}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        ) : (
+          <div
+            ref={desktopGridRef}
+            className="grid min-h-0 flex-1 grid-cols-7 gap-px overflow-hidden rounded-lg border border-border/60 bg-border/60"
+            style={{ gridTemplateRows: `repeat(${calendarWeekCount}, minmax(0, 1fr))`, minHeight: calendarWeekCount * 52 }}
+            data-testid="calendar-month-grid"
+          >
+            {calendarDays.map((day) => {
+              const dateKey = format(day, 'yyyy-MM-dd');
+              const dayTasks = (taskOccurrencesByDate.get(dateKey) ?? [])
+                .filter((task) => showCompleted || !task.completed)
+                .sort((left, right) => Number(left.completed) - Number(right.completed) || left.reminderTime.localeCompare(right.reminderTime));
+              const visibleTaskCount = dayTasks.length > previewCapacity ? previewCapacityWithMore : previewCapacity;
+              const isCurrentMonth = isSameMonth(day, currentMonth);
+              const isDayToday = isToday(day);
+              const dayLabel = formatDateTime(day, { month: "short", day: "numeric" });
+              return (
+                <div key={dateKey} className={cn("min-h-0 min-w-0 bg-card p-1.5", !isCurrentMonth && "bg-background/70", isDayToday && "bg-linear-to-b from-primary/5 to-primary/5")}>
+                  <div className="mb-1 flex items-center justify-between gap-1">
+                    <button
+                      type="button"
+                      aria-label={t("calendar.dayRenewalCount", { date: dayLabel, count: dayTasks.length })}
+                      onClick={() => handleShowDayList(day)}
+                      className={cn("flex h-5 w-5 cursor-pointer items-center justify-center rounded-full text-sm hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", isDayToday && "bg-primary font-semibold text-primary-foreground hover:bg-primary/90", !isDayToday && !isCurrentMonth && "text-muted-foreground/60")}
                     >
                       {format(day, 'd')}
-                    </span>
+                    </button>
+                    {isDayToday ? <span className="text-[10px] text-primary">{t("common.today")}</span> : dayTasks.length > 0 ? <span className="text-[10px] text-muted-foreground">{t("calendar.dayTaskCount", { count: dayTasks.length })}</span> : null}
                   </div>
-
-                  {/* 日历事件 */}
                   <div className="grid gap-0.5">
                     <TooltipProvider delayDuration={200}>
-                      {dayTasks.slice(0, 2).map((task) => (
-                        <Tooltip key={`${task.id}:${task.occurrenceDate}`}>
-                          <TooltipTrigger asChild>
-                            <button
-                              type="button"
-                              aria-label={`${task.title} ${task.reminderTime}`}
-                              onClick={() => handleEditTask(task)}
-                              className="flex w-full min-w-0 items-center gap-1 truncate rounded border border-amber-500/25 bg-amber-500/10 px-1.5 py-0.5 text-left text-xs text-foreground transition-colors hover:bg-amber-500/15"
-                            >
-                              <span className="shrink-0 text-[10px] text-muted-foreground">{task.reminderTime}</span>
-                              <span className={cn("min-w-0 truncate", task.completed && "text-muted-foreground line-through")}>{task.title}</span>
-                            </button>
-                          </TooltipTrigger>
-                          <TooltipContent side="top" className="text-xs">
-                            <p className="font-medium">{task.title}</p>
-                            <p className="text-muted-foreground">{task.reminderTime}</p>
-                          </TooltipContent>
-                        </Tooltip>
-                      ))}
-                      {(dayTasks.length > 2) && (
-                        <button
-                          onClick={() => handleShowDayList(day, dayTasks)}
-                          className="w-full cursor-pointer text-center text-xs text-primary hover:text-primary-glow hover:underline"
-                        >
-                          {t("calendar.more", { count: Math.max(0, dayTasks.length - 2) })}
+                      {dayTasks.slice(0, visibleTaskCount).map((task) => {
+                        const overdue = !task.completed && now > Date.parse(taskScheduleOccurrence(task, task.occurrenceDate).scheduledInstantUtc);
+                        let statusLabel = t("calendar.pendingTasks");
+                        if (task.completed) statusLabel = t("calendar.completedTasks");
+                        else if (overdue) statusLabel = t("tasks.scheduledTimePassed");
+                        return (
+                          <Tooltip key={`${task.id}:${task.occurrenceDate}`}>
+                            <TooltipTrigger asChild>
+                              <button
+                                type="button"
+                                aria-label={`${task.title} ${task.reminderTime} ${statusLabel}`}
+                                onClick={() => handleEditTask(task)}
+                                className={cn(
+                                  "flex w-full min-w-0 cursor-pointer items-center gap-1 rounded border border-l-2 px-1.5 py-0.5 text-left text-[13px] leading-4 transition-colors hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                                  task.completed && "border-border border-l-muted-foreground/60 bg-secondary/40 text-muted-foreground",
+                                  overdue && "border-task-overdue-border border-l-task-overdue bg-task-overdue-background text-task-overdue-foreground",
+                                  !task.completed && !overdue && "border-task-pending-border border-l-task-pending bg-task-pending-background text-task-pending-foreground",
+                                  !isCurrentMonth && "opacity-65",
+                                )}
+                              >
+                                <span className="shrink-0 text-[11px] tabular-nums opacity-80">{task.reminderTime}</span>
+                                <span className="min-w-0 flex-1 truncate">{task.title}</span>
+                                {task.completed ? <Check aria-hidden="true" className="h-3 w-3 shrink-0" /> : null}
+                              </button>
+                            </TooltipTrigger>
+                            <TooltipContent side="top" className="text-xs">
+                              <p className="font-medium">{task.title}</p>
+                              <p className="text-muted-foreground">{task.reminderTime} · {statusLabel}</p>
+                            </TooltipContent>
+                          </Tooltip>
+                        );
+                      })}
+                      {dayTasks.length > visibleTaskCount ? (
+                        <button type="button" onClick={() => handleShowDayList(day)} className="w-full cursor-pointer px-1 text-left text-xs leading-4 text-primary hover:underline">
+                          {t("calendar.moreTasks", { count: dayTasks.length - visibleTaskCount })}
                         </button>
-                      )}
+                      ) : null}
                     </TooltipProvider>
                   </div>
                 </div>
@@ -472,22 +469,43 @@ export function TaskCalendar({ currentMonth, onCurrentMonthChange }: { currentMo
           </div>
         )}
 
-        <div className="mt-6 flex items-center justify-between border-t border-border pt-4 text-sm">
-          <span className="text-muted-foreground">{t("calendar.taskReminders")}</span>
-          <span>{monthlySummary.taskOccurrencesCount}</span>
+        <div className="mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-4 text-xs text-muted-foreground sm:mt-3 sm:shrink-0 sm:pt-3">
+          <span>{t("calendar.monthTaskCount", { count: monthlySummary.taskOccurrencesCount })}<span aria-hidden="true" className="mx-2 text-border">/</span>{t("calendar.completedTaskCount", { count: monthlySummary.completedCount })}</span>
         </div>
+        {isMobileCalendar ? (
+          <div className="mt-4 min-w-0 border-t border-border pt-4" data-testid="calendar-mobile-task-agenda">
+            <div className="mb-3 flex min-w-0 items-center justify-between gap-3">
+              <h4 className="min-w-0 text-sm font-semibold">{selectedDay ? formatDateTime(selectedDay, { month: "long", day: "numeric", weekday: "short" }) : t("calendar.monthTaskAgendaTitle")}</h4>
+              <span className="shrink-0 text-xs text-muted-foreground">{t("calendar.taskCount", { count: mobileAgendaCount })}</span>
+            </div>
+            <div className="grid min-w-0 gap-4">
+              {mobileAgendaGroups.map((group) => (
+                <section key={group.dateKey} className="grid min-w-0 gap-2">
+                  {!selectedDay ? (
+                    <div className="flex items-center justify-between gap-3 text-xs text-muted-foreground">
+                      <span>{formatDateTime(group.date, { month: "short", day: "numeric", weekday: "short" })}</span>
+                      <span>{t("calendar.taskCount", { count: group.tasks.length })}</span>
+                    </div>
+                  ) : null}
+                  {group.tasks.map((task) => <TaskListCard key={`${task.id}:${task.occurrenceDate}`} task={task} occurrence={task} onEdit={() => handleEditTask(task)} />)}
+                </section>
+              ))}
+              {mobileAgendaCount === 0 ? <p className="py-8 text-center text-sm text-muted-foreground">{mobileAgendaEmptyText}</p> : null}
+            </div>
+          </div>
+        ) : null}
       </div>
       {isMobileCalendar ? (
         <MobileDrawerRoot open={dayListOpen} onOpenChange={setDayListOpen}>
-          <MobileBottomDrawerContent closeLabel={t("common.close")} title={selectedDay ? formatDateTime(selectedDay.date, { month: "long", day: "numeric" }) : t("calendar.taskReminders")} description={t("calendar.taskReminders")}>
-            <div className="grid gap-2 overflow-y-auto p-4">{selectedDay?.tasks.map((task) => <TaskListCard key={`${task.id}:${task.occurrenceDate}`} task={task} occurrence={task} onEdit={() => handleEditTask(task)} />)}</div>
+          <MobileBottomDrawerContent closeLabel={t("common.close")} title={selectedDay ? formatDateTime(selectedDay, { month: "long", day: "numeric", weekday: "short" }) : t("calendar.taskReminders")} description={t("calendar.taskCount", { count: selectedDayTasks.length })}>
+            <div className="grid gap-2 overflow-y-auto p-4">{selectedDayTasks.map((task) => <TaskListCard key={`${task.id}:${task.occurrenceDate}`} task={task} occurrence={task} onEdit={() => handleEditTask(task)} />)}</div>
           </MobileBottomDrawerContent>
         </MobileDrawerRoot>
       ) : (
         <Dialog open={dayListOpen} onOpenChange={setDayListOpen}>
-          <DialogContent>
-            <DialogHeader><DialogTitle>{selectedDay ? formatDateTime(selectedDay.date, { month: "long", day: "numeric" }) : t("calendar.taskReminders")}</DialogTitle><DialogDescription>{t("calendar.taskReminders")}</DialogDescription></DialogHeader>
-            <div className="grid gap-2">{selectedDay?.tasks.map((task) => <TaskListCard key={`${task.id}:${task.occurrenceDate}`} task={task} occurrence={task} onEdit={() => handleEditTask(task)} />)}</div>
+          <DialogContent className="max-h-[85vh] overflow-y-auto" closeLabel={t("common.close")}>
+            <DialogHeader><DialogTitle>{selectedDay ? formatDateTime(selectedDay, { month: "long", day: "numeric", weekday: "short" }) : t("calendar.taskReminders")}</DialogTitle><DialogDescription>{t("calendar.taskCount", { count: selectedDayTasks.length })}</DialogDescription></DialogHeader>
+            <div className="grid gap-2">{selectedDayTasks.map((task) => <TaskListCard key={`${task.id}:${task.occurrenceDate}`} task={task} occurrence={task} onEdit={() => handleEditTask(task)} />)}{selectedDayTasks.length === 0 ? <p className="py-8 text-center text-sm text-muted-foreground">{t(showCompleted ? "calendar.dayTasksEmpty" : "calendar.dayPendingTasksEmpty")}</p> : null}</div>
           </DialogContent>
         </Dialog>
       )}

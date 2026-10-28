@@ -21,5 +21,5 @@ export default function Calendar() {
   const settings = useSettings();
   useRouteReady(tasks.isPending || completions.isPending || settings.isPending);
   const error = tasks.error ?? completions.error ?? settings.error;
-  return <div className="app-page bg-background"><Header /><main className="app-main mx-auto max-w-7xl">{error ? <QueryErrorState error={error} onRetry={() => Promise.all([tasks.refetch(), completions.refetch(), settings.refetch()])} /> : <TaskCalendar currentMonth={currentMonth} onCurrentMonthChange={setCurrentMonth} />}</main><BackToTopFloatButton /></div>;
+  return <div className="app-page bg-background sm:flex sm:h-(--app-viewport-height) sm:min-h-0 sm:flex-col"><Header /><main className="app-main mx-auto w-full max-w-7xl sm:flex sm:min-h-0 sm:flex-1 sm:flex-col sm:py-4">{error ? <QueryErrorState error={error} onRetry={() => Promise.all([tasks.refetch(), completions.refetch(), settings.refetch()])} /> : <TaskCalendar currentMonth={currentMonth} onCurrentMonthChange={setCurrentMonth} />}</main><BackToTopFloatButton /></div>;
 }

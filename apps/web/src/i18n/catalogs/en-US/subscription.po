@@ -3536,3 +3536,55 @@ msgstr "No reminders this month"
 #. js-lingui-explicit-id
 msgid "subscription.showInCalendar"
 msgstr "Show in calendar"
+
+#. js-lingui-explicit-id
+msgid "calendar.pendingTasks"
+msgstr "Pending"
+
+#. js-lingui-explicit-id
+msgid "calendar.completedTasks"
+msgstr "Completed"
+
+#. js-lingui-explicit-id
+msgid "calendar.showCompleted"
+msgstr "Show completed"
+
+#. js-lingui-explicit-id
+msgid "calendar.taskCount"
+msgstr "{count} reminders"
+
+#. js-lingui-explicit-id
+msgid "calendar.monthTaskCount"
+msgstr "{count} reminders this month"
+
+#. js-lingui-explicit-id
+msgid "calendar.completedTaskCount"
+msgstr "{count} completed"
+
+#. js-lingui-explicit-id
+msgid "calendar.viewDayHint"
+msgstr "Select a date or “More” to view all reminders."
+
+#. js-lingui-explicit-id
+msgid "calendar.moreTasks"
+msgstr "{count} more"
+
+#. js-lingui-explicit-id
+msgid "calendar.dayTasksEmpty"
+msgstr "No reminders on this date"
+
+#. js-lingui-explicit-id
+msgid "calendar.dayPendingTasksEmpty"
+msgstr "No pending reminders on this date"
+
+#. js-lingui-explicit-id
+msgid "calendar.dayTaskCount"
+msgstr "{count}"
+
+#. js-lingui-explicit-id
+msgid "calendar.monthTaskAgendaTitle"
+msgstr "This month's reminders"
+
+#. js-lingui-explicit-id
+msgid "calendar.monthPendingTasksEmpty"
+msgstr "No pending reminders this month"

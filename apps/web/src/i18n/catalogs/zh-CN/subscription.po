@@ -3536,3 +3536,55 @@ msgstr "本月暂无提醒"
 #. js-lingui-explicit-id
 msgid "subscription.showInCalendar"
 msgstr "展示在日历中"
+
+#. js-lingui-explicit-id
+msgid "calendar.pendingTasks"
+msgstr "待完成"
+
+#. js-lingui-explicit-id
+msgid "calendar.completedTasks"
+msgstr "已完成"
+
+#. js-lingui-explicit-id
+msgid "calendar.showCompleted"
+msgstr "显示已完成"
+
+#. js-lingui-explicit-id
+msgid "calendar.taskCount"
+msgstr "{count} 项提醒"
+
+#. js-lingui-explicit-id
+msgid "calendar.monthTaskCount"
+msgstr "本月 {count} 项提醒"
+
+#. js-lingui-explicit-id
+msgid "calendar.completedTaskCount"
+msgstr "{count} 项已完成"
+
+#. js-lingui-explicit-id
+msgid "calendar.viewDayHint"
+msgstr "点击日期或“更多”查看完整事项"
+
+#. js-lingui-explicit-id
+msgid "calendar.moreTasks"
+msgstr "还有 {count} 项"
+
+#. js-lingui-explicit-id
+msgid "calendar.dayTasksEmpty"
+msgstr "这一天没有提醒"
+
+#. js-lingui-explicit-id
+msgid "calendar.dayPendingTasksEmpty"
+msgstr "这一天没有未完成的提醒"
+
+#. js-lingui-explicit-id
+msgid "calendar.dayTaskCount"
+msgstr "{count}项"
+
+#. js-lingui-explicit-id
+msgid "calendar.monthTaskAgendaTitle"
+msgstr "本月提醒"
+
+#. js-lingui-explicit-id
+msgid "calendar.monthPendingTasksEmpty"
+msgstr "本月没有未完成的提醒"

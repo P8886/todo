@@ -394,13 +394,13 @@ export default function TasksPage() {
 function TaskOccurrenceGroup({ title, summary, overdue = false, children }: { title: string; summary: string; overdue?: boolean; children: ReactNode }) {
   const { t } = useI18n();
   return (
-    <details className={cn("group rounded-xl border border-border bg-card shadow-card", overdue && "border-warning/50 bg-warning/5")}>
+    <details className={cn("group rounded-xl border border-border bg-card shadow-card", overdue && "border-task-overdue/50 bg-task-overdue/5")}>
       <summary className="flex cursor-pointer list-none items-center gap-3 p-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
         <ChevronDown aria-hidden="true" className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180" />
         <span className="min-w-0 flex-1">
           <span className="flex flex-wrap items-center gap-2">
             <span className="font-medium text-foreground">{title}</span>
-            {overdue ? <span className="rounded-full border border-warning/40 bg-warning/10 px-2 py-0.5 text-xs font-medium text-warning">{t("tasks.scheduledTimePassed")}</span> : null}
+            {overdue ? <span className="rounded-full border border-task-overdue/40 bg-task-overdue/10 px-2 py-0.5 text-xs font-medium text-task-overdue-foreground">{t("tasks.scheduledTimePassed")}</span> : null}
           </span>
           <span className="mt-1 block text-sm text-muted-foreground">{summary}</span>
         </span>

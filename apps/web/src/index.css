@@ -32,6 +32,14 @@
   --color-destructive-foreground: hsl(var(--destructive-foreground));
   --color-warning: hsl(var(--warning));
   --color-warning-foreground: hsl(var(--warning-foreground));
+  --color-task-pending: hsl(var(--task-pending));
+  --color-task-pending-background: hsl(var(--task-pending-background));
+  --color-task-pending-foreground: hsl(var(--task-pending-foreground));
+  --color-task-pending-border: hsl(var(--task-pending-border));
+  --color-task-overdue: hsl(var(--task-overdue));
+  --color-task-overdue-background: hsl(var(--task-overdue-background));
+  --color-task-overdue-foreground: hsl(var(--task-overdue-foreground));
+  --color-task-overdue-border: hsl(var(--task-overdue-border));
   --color-success: hsl(var(--success));
   --color-success-foreground: hsl(var(--success-foreground));
   --color-muted: hsl(var(--muted));
