@@ -20,6 +20,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { FormField, FormFieldRow } from "@/components/ui/form-field";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
@@ -184,7 +185,7 @@ export function TaskFormDialog({ open, onOpenChange, task, submitting, onSubmit 
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-xl" closeLabel={t("common.close")}>
+      <DialogContent className="max-h-[90vh] overflow-y-auto max-w-2xl" closeLabel={t("common.close")}>
         <DialogHeader>
           <DialogTitle>{task ? t("tasks.editTask") : t("tasks.addTask")}</DialogTitle>
           <DialogDescription>{t("tasks.formDescription")}</DialogDescription>
@@ -227,7 +228,7 @@ export function TaskFormDialog({ open, onOpenChange, task, submitting, onSubmit 
                 setCutoffError(null);
                 if (!lunar && recurrenceType === "monthly" && selectedMonthDays.length === 0 && Number(value.slice(8, 10)) > 28) toast.info(t("tasks.monthEndNotice"));
                 if (!lunar && recurrenceType === "yearly" && selectedYearDates.length === 0 && value.slice(5) === "02-29") toast.info(t("tasks.yearLeapNotice"));
-              }} placeholder={t(recurring ? "tasks.startDate" : "tasks.reminderDate")} buttonClassName="h-auto min-h-16 bg-secondary py-3 hover:bg-secondary/80" />}
+              }} placeholder={t(recurring ? "tasks.startDate" : "tasks.reminderDate")} buttonClassName="h-auto min-h-16 bg-secondary py-3 hover:bg-secondary/80 [&>span]:overflow-visible [&>span]:whitespace-normal" />}
             </FormField>
             <FormField id="task-reminder-time" label={t("tasks.reminderTime")}>
               {(field) => <TimePicker id={field.id} value={reminderTime} onChange={setReminderTime} ariaLabel={t("tasks.reminderTime")} />}
@@ -237,20 +238,20 @@ export function TaskFormDialog({ open, onOpenChange, task, submitting, onSubmit 
           <section aria-label={t("tasks.repeat")} className="min-w-0 rounded-xl border border-border bg-muted/20 p-3 sm:p-4">
             <FormField id="task-recurrence" label={t("tasks.repeat")}>
               {(field) => (
-                <select
-                  id={field.id}
-                  className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                  value={recurrenceType}
-                  onChange={(event) => {
-                    const nextType = event.target.value as TaskRecurrenceType;
-                    setRecurrenceType(nextType);
-                    setCutoffError(null);
-                    if (!lunarEnabled && nextType === "monthly" && monthEndWouldApply) toast.info(t("tasks.monthEndNotice"));
-                    if (!lunarEnabled && nextType === "yearly" && yearLeapWouldApply) toast.info(t("tasks.yearLeapNotice"));
-                  }}
-                >
-                  {recurrenceTypes.map((type) => <option key={type} value={type}>{t(`tasks.recurrence.${type}`)}</option>)}
-                </select>
+                <Select value={recurrenceType} onValueChange={(value) => {
+                  const nextType = value as TaskRecurrenceType;
+                  setRecurrenceType(nextType);
+                  setCutoffError(null);
+                  if (!lunarEnabled && nextType === "monthly" && monthEndWouldApply) toast.info(t("tasks.monthEndNotice"));
+                  if (!lunarEnabled && nextType === "yearly" && yearLeapWouldApply) toast.info(t("tasks.yearLeapNotice"));
+                }}>
+                  <SelectTrigger id={field.id} className="border-border bg-secondary">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {recurrenceTypes.map((type) => <SelectItem key={type} value={type}>{t(`tasks.recurrence.${type}`)}</SelectItem>)}
+                  </SelectContent>
+                </Select>
               )}
             </FormField>
             {recurring ? (

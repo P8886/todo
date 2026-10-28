@@ -463,7 +463,7 @@ function Calendar({
             nav: "flex items-center gap-1",
             month_grid: "h5-calendar-month-grid w-full border-collapse",
             weekdays: "h5-calendar-weekdays flex",
-            weekday: "h5-calendar-weekday text-muted-foreground rounded-md w-9 font-normal text-[0.8rem]",
+            weekday: cn("h5-calendar-weekday text-muted-foreground rounded-md font-normal text-[0.8rem]", lunarEnabled ? "w-10" : "w-9"),
             week: "h5-calendar-week flex w-full mt-2",
             ...classNames,
           }}
