@@ -321,9 +321,9 @@ export default function TasksPage() {
         {error ? (
           <QueryErrorState error={error} onRetry={() => Promise.all([settingsQuery.refetch(), tasksQuery.refetch(), todayQuery.refetch(), completionsQuery.refetch()])} />
         ) : (
-          <>
+          <div className="rounded-xl border border-border bg-card p-4 shadow-card sm:p-6 [--task-overdue-opacity:0.06]">
             {activeView === "todo" && timeRange === "all" ? (
-              <div className="mt-6 grid gap-3">
+              <div className="grid gap-3">
                 {tasksQuery.isPending ? <TaskLoading /> : null}
                 {visibleTaskDefinitions.map((task) => {
                   const todayOccurrence = todayOccurrencesByTaskId.get(task.id);
@@ -335,7 +335,7 @@ export default function TasksPage() {
             ) : null}
 
             {activeView === "todo" && timeRange !== "all" ? (
-              <div className="mt-6">
+              <div>
                 {todoLoading ? <TaskLoading /> : (
                   <TaskSection title={t("tasks.incompleteCount", { count: groupedTodoOccurrences.length })} icon={<Circle className="h-5 w-5" />} empty={todoEmptyText}>
                     {groupedTodoOccurrences.map((group) => {
@@ -360,7 +360,7 @@ export default function TasksPage() {
             ) : null}
 
             {activeView === "completed" ? (
-              <div className="mt-6 grid gap-3">
+              <div className="grid gap-3">
                 {completedLoading ? <TaskLoading /> : null}
                 {groupedCompletions.map((group) => {
                   const first = group[0];
@@ -375,7 +375,7 @@ export default function TasksPage() {
                 {!completedLoading && visibleCompletions.length === 0 ? <EmptyState text={completionEmptyText} /> : null}
               </div>
             ) : null}
-          </>
+          </div>
         )}
       </main>
       <Suspense fallback={null}>
@@ -394,13 +394,13 @@ export default function TasksPage() {
 function TaskOccurrenceGroup({ title, summary, overdue = false, children }: { title: string; summary: string; overdue?: boolean; children: ReactNode }) {
   const { t } = useI18n();
   return (
-    <details className={cn("group rounded-xl border border-border bg-card shadow-card", overdue && "border-task-overdue/50 bg-task-overdue/5")}>
+    <details className={cn("group rounded-xl border border-border bg-card shadow-card", overdue && "border-task-overdue/45 task-overdue-surface")}>
       <summary className="flex cursor-pointer list-none items-center gap-3 p-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
         <ChevronDown aria-hidden="true" className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180" />
         <span className="min-w-0 flex-1">
           <span className="flex flex-wrap items-center gap-2">
             <span className="font-medium text-foreground">{title}</span>
-            {overdue ? <span className="rounded-full border border-task-overdue/40 bg-task-overdue/10 px-2 py-0.5 text-xs font-medium text-task-overdue-foreground">{t("tasks.scheduledTimePassed")}</span> : null}
+            {overdue ? <span className="rounded-full border border-task-overdue/45 bg-task-overdue/10 px-2 py-0.5 text-xs font-medium text-task-overdue-foreground">{t("tasks.scheduledTimePassed")}</span> : null}
           </span>
           <span className="mt-1 block text-sm text-muted-foreground">{summary}</span>
         </span>

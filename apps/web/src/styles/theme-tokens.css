@@ -35,9 +35,10 @@
     --task-pending-background: 41.74 100.00% 95.49%;
     --task-pending-foreground: 40.19 67.32% 30.00%;
     --task-pending-border: 43.71 64.81% 78.82%;
-    --task-overdue: 8.57 47.95% 57.06%;
+    --task-overdue-opacity: 0.1;
+    --task-overdue: 17.746479 55.905512% 50.196078%;
     --task-overdue-background: 13.33 100.00% 96.47%;
-    --task-overdue-foreground: 8.84 45.89% 40.59%;
+    --task-overdue-foreground: 19.065421 53.768844% 39.019608%;
     --task-overdue-border: 10.91 48.89% 82.35%;
 
     --success: 160 84% 39%;
@@ -113,9 +114,9 @@
     --task-pending-background: 47.37 30.16% 12.35%;
     --task-pending-foreground: 44.08 64.47% 70.20%;
     --task-pending-border: 40.50 31.25% 25.10%;
-    --task-overdue: 8.04 56.07% 66.08%;
+    --task-overdue: 17.746479 55.905512% 50.196078%;
     --task-overdue-background: 356.25 21.05% 14.90%;
-    --task-overdue-foreground: 9.04 69.52% 79.41%;
+    --task-overdue-foreground: 22.622951 70.930233% 66.274510%;
     --task-overdue-border: 5.00 22.78% 30.98%;
 
     --success: 160 84% 39%;

@@ -380,7 +380,7 @@ export function TaskCalendar({ currentMonth, onCurrentMonthChange }: { currentMo
                     !isCurrentMonth && "opacity-60",
                   )}
                 >
-                  <span className={cn("flex h-7 w-7 items-center justify-center rounded-full text-sm", isDayToday && "bg-primary font-semibold text-primary-foreground", !isDayToday && !isCurrentMonth && "text-muted-foreground")}>
+                  <span className={cn("flex h-7 w-7 items-center justify-center rounded-full text-sm font-semibold", isDayToday && "bg-primary font-semibold text-primary-foreground", !isDayToday && !isCurrentMonth && "text-muted-foreground")}>
                     {format(day, 'd')}
                   </span>
                   <span className="flex h-4 items-center justify-center gap-1" aria-hidden="true">
@@ -416,7 +416,7 @@ export function TaskCalendar({ currentMonth, onCurrentMonthChange }: { currentMo
                       type="button"
                       aria-label={t("calendar.dayRenewalCount", { date: dayLabel, count: dayTasks.length })}
                       onClick={() => handleShowDayList(day)}
-                      className={cn("flex h-5 w-5 cursor-pointer items-center justify-center rounded-full text-sm hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", isDayToday && "bg-primary font-semibold text-primary-foreground hover:bg-primary/90", !isDayToday && !isCurrentMonth && "text-muted-foreground/60")}
+                      className={cn("flex h-5 w-5 cursor-pointer items-center justify-center rounded-full text-sm font-semibold hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", isDayToday && "bg-primary font-semibold text-primary-foreground hover:bg-primary/90", !isDayToday && !isCurrentMonth && "text-muted-foreground/60")}
                     >
                       {format(day, 'd')}
                     </button>
@@ -437,11 +437,12 @@ export function TaskCalendar({ currentMonth, onCurrentMonthChange }: { currentMo
                                 aria-label={`${task.title} ${task.reminderTime} ${statusLabel}`}
                                 onClick={() => handleEditTask(task)}
                                 className={cn(
-                                  "flex w-full min-w-0 cursor-pointer items-center gap-1 rounded border border-l-2 px-1.5 py-0.5 text-left text-[13px] leading-4 transition-colors hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                                  "flex w-full min-w-0 cursor-pointer items-center gap-1 rounded border border-l-2 px-1.5 py-0.5 text-left text-[13px] leading-4 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                                   task.completed && "border-border border-l-muted-foreground/60 bg-secondary/40 text-muted-foreground",
-                                  overdue && "border-task-overdue-border border-l-task-overdue bg-task-overdue-background text-task-overdue-foreground",
+                                  overdue && "border-task-overdue/45 border-l-task-overdue/45 task-overdue-surface text-task-overdue-foreground",
                                   !task.completed && !overdue && "border-task-pending-border border-l-task-pending bg-task-pending-background text-task-pending-foreground",
-                                  !isCurrentMonth && "opacity-65",
+                                  !overdue && "hover:brightness-110",
+                                  !isCurrentMonth && !overdue && "opacity-65",
                                 )}
                               >
                                 <span className="shrink-0 text-[11px] tabular-nums opacity-80">{task.reminderTime}</span>
@@ -469,7 +470,7 @@ export function TaskCalendar({ currentMonth, onCurrentMonthChange }: { currentMo
           </div>
         )}
 
-        <div className="mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-4 text-xs text-muted-foreground sm:mt-3 sm:shrink-0 sm:pt-3">
+        <div className="mt-5 flex flex-wrap items-center justify-between gap-2 pt-4 text-xs text-muted-foreground sm:mt-3 sm:shrink-0 sm:pt-3">
           <span>{t("calendar.monthTaskCount", { count: monthlySummary.taskOccurrencesCount })}<span aria-hidden="true" className="mx-2 text-border">/</span>{t("calendar.completedTaskCount", { count: monthlySummary.completedCount })}</span>
         </div>
         {isMobileCalendar ? (

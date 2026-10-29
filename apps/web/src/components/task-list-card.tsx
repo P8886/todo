@@ -67,7 +67,7 @@ export function TaskListCard({ task, occurrence, todayOccurrence, completedOccur
     }
   }
   return (
-    <article className={cn("rounded-xl border border-border bg-card p-4 shadow-card", isOverdue && "border-task-overdue/50 bg-task-overdue/5", !task.enabled && "opacity-65")}>
+    <article className={cn("rounded-xl border border-border bg-card p-4 shadow-card", isOverdue && "border-task-overdue/45 task-overdue-surface", !task.enabled && "opacity-65")}>
       <div className="flex items-start gap-3">
         {occurrence && onCompletedChange ? (
           <Checkbox
@@ -81,7 +81,7 @@ export function TaskListCard({ task, occurrence, todayOccurrence, completedOccur
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
             <h3 className={cn("font-medium text-foreground", occurrence?.completed && "text-muted-foreground line-through")}>{task.title}</h3>
-            {isOverdue ? <Badge variant="outline" className="border-task-overdue/40 bg-task-overdue/10 text-task-overdue-foreground">{t("tasks.scheduledTimePassed")}</Badge> : null}
+            {isOverdue ? <Badge variant="outline" className="border-task-overdue/45 bg-task-overdue/10 text-task-overdue-foreground">{t("tasks.scheduledTimePassed")}</Badge> : null}
             {!task.enabled ? <Badge variant="secondary">{t("common.disabled")}</Badge> : null}
           </div>
           <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">

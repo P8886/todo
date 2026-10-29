@@ -20,6 +20,14 @@
     }
   }
 
+  .task-overdue-surface {
+    background-color: hsl(var(--card));
+    background-image: linear-gradient(
+      hsl(var(--task-overdue) / var(--task-overdue-opacity)),
+      hsl(var(--task-overdue) / var(--task-overdue-opacity))
+    );
+  }
+
   /* 页面级容器只负责视口与横向裁剪；业务滚动区必须显式确定归属，避免页面与弹层形成嵌套滚动。 */
   .app-page {
     min-height: var(--app-viewport-height);
