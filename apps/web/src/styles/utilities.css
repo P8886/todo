@@ -20,6 +20,41 @@
     }
   }
 
+  :root:not(.dark) .task-calendar-pending {
+    --task-pending: 38 72% 32%;
+    --task-pending-background: 38 90% 90%;
+    --task-pending-border: 38 45% 70%;
+    --task-pending-foreground: var(--task-pending);
+    border-left-color: currentColor;
+  }
+
+  :root:not(.dark) .task-calendar-overdue {
+    --task-overdue: 17 65% 38%;
+    --task-overdue-opacity: 0.16;
+    --task-overdue-foreground: var(--task-overdue);
+    border-color: hsl(var(--task-overdue) / 0.45);
+    border-left-color: currentColor;
+  }
+
+  :root:not(.dark) .task-calendar-completed {
+    background-color: hsl(215 22% 90%);
+    border-color: hsl(215 20% 72%);
+    border-left-color: currentColor;
+    color: hsl(215 22% 35%);
+  }
+
+  :root:not(.dark) .task-calendar-legend-pending {
+    background-color: hsl(var(--task-pending));
+  }
+
+  :root:not(.dark) .task-calendar-legend-overdue {
+    background-color: hsl(var(--task-overdue));
+  }
+
+  :root:not(.dark) .task-calendar-legend-completed {
+    background-color: currentColor;
+  }
+
   .task-overdue-surface {
     background-color: hsl(var(--card));
     background-image: linear-gradient(

@@ -2,10 +2,11 @@ import type { ReactNode } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
-import { useSetTaskSubtaskCompleted, useTodayTasks } from "./use-tasks";
+import { apiTaskSchema, type ApiTaskCompletion, type ApiTaskOccurrence } from "@renewlet/shared/schemas/tasks";
+import { useSetTaskCompleted, useSetTaskSubtaskCompleted, useTodayTasks } from "./use-tasks";
 
-const mocks = vi.hoisted(() => ({ today: vi.fn(), setSubtaskCompleted: vi.fn() }));
-vi.mock("@/services/task-service", () => ({ taskService: { today: mocks.today, setSubtaskCompleted: mocks.setSubtaskCompleted } }));
+const mocks = vi.hoisted(() => ({ today: vi.fn(), setSubtaskCompleted: vi.fn(), complete: vi.fn(), uncomplete: vi.fn() }));
+vi.mock("@/services/task-service", () => ({ taskService: { today: mocks.today, setSubtaskCompleted: mocks.setSubtaskCompleted, complete: mocks.complete, uncomplete: mocks.uncomplete } }));
 afterEach(() => { cleanup(); vi.useRealTimers(); });
 
 it.each(["2026-09-26T15:59:59.900Z", "2026-09-26T18:14:59.900Z"])(
@@ -50,6 +51,81 @@ it.each([true, false])("updates subtask completion immediately and restores it o
   expect(invalidate).not.toHaveBeenCalled();
   await act(async () => { rejectSave(new Error("Save failed")); await pending; });
   expect(client.getQueryData(subtaskKey)).toEqual(initial);
+  expect(invalidate).toHaveBeenCalledExactlyOnceWith({ queryKey: ["tasks"] });
+  client.clear();
+});
+
+const parentTask = apiTaskSchema.parse({
+  id: "parent", title: "Parent", enabled: true, showInCalendar: true, subtasks: [], timezone: "Asia/Shanghai",
+  reminderTime: "09:00", recurrenceType: "daily", recurrenceConfig: { weekdays: [] },
+  repeatReminderEnabled: false, repeatReminderIntervalMinutes: 30, startDate: "2026-09-28", endDate: null,
+  createdAt: "2026-09-28T00:00:00Z", updatedAt: "2026-09-28T00:00:00Z",
+});
+const taskCompletion: ApiTaskCompletion = {
+  id: "done-parent", taskId: "parent", title: "Parent", occurrenceDate: "2026-09-30",
+  completedAt: "2026-09-30T00:00:00Z", createdAt: "2026-09-30T00:00:00Z",
+};
+const todayKey = ["tasks", "today"];
+const completionsKey = ["tasks", "completions"];
+
+it.each([true, false])("updates both task views immediately and rolls back a failed save (completed=%s)", async (completed) => {
+  const client = new QueryClient({ defaultOptions: { mutations: { retry: false } } });
+  const occurrence: ApiTaskOccurrence = {
+    ...parentTask, occurrenceDate: "2026-09-30", completed: !completed,
+    completedAt: completed ? null : taskCompletion.completedAt,
+  };
+  const otherDate = { ...taskCompletion, id: "old-date", occurrenceDate: "2026-09-29" };
+  const initial = completed ? [otherDate] : [otherDate, taskCompletion];
+  client.setQueryData(["tasks", "list"], [parentTask]);
+  client.setQueryData(todayKey, [occurrence]);
+  client.setQueryData(completionsKey, initial);
+  const invalidate = vi.spyOn(client, "invalidateQueries");
+  let rejectSave!: (error: Error) => void;
+  const save = new Promise<void>((_resolve, reject) => { rejectSave = reject; });
+  if (completed) mocks.complete.mockReturnValueOnce(save);
+  else mocks.uncomplete.mockReturnValueOnce(save);
+  const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>;
+  const { result } = renderHook(() => useSetTaskCompleted(), { wrapper });
+  let pending!: Promise<unknown>;
+  await act(async () => {
+    pending = result.current.mutateAsync({ id: "parent", occurrenceDate: "2026-09-30", completed }).catch((error: unknown) => error);
+  });
+  await waitFor(() => expect(client.getQueryData<ApiTaskOccurrence[]>(todayKey)?.[0]?.completed).toBe(completed));
+  const optimistic = client.getQueryData<ApiTaskCompletion[]>(completionsKey);
+  expect(optimistic?.some((item) => item.occurrenceDate === "2026-09-30")).toBe(completed);
+  expect(optimistic).toContainEqual(otherDate);
+  await act(async () => { rejectSave(new Error("Save failed")); await pending; });
+  expect(client.getQueryData(todayKey)).toEqual([occurrence]);
+  expect(client.getQueryData(completionsKey)).toEqual(initial);
+  expect(invalidate).toHaveBeenCalledExactlyOnceWith({ queryKey: ["tasks"] });
+  client.clear();
+});
+
+it("preserves another occurrence when a historical completion fails", async () => {
+  const client = new QueryClient({ defaultOptions: { mutations: { retry: false } } });
+  client.setQueryData(["tasks", "list"], [parentTask]);
+  client.setQueryData(todayKey, [{ ...parentTask, occurrenceDate: "2026-09-30", completed: false, completedAt: null }]);
+  client.setQueryData(completionsKey, []);
+  const invalidate = vi.spyOn(client, "invalidateQueries");
+  let rejectOld!: (error: Error) => void;
+  let resolveToday!: () => void;
+  mocks.complete
+    .mockReturnValueOnce(new Promise<void>((_resolve, reject) => { rejectOld = reject; }))
+    .mockReturnValueOnce(new Promise<void>((resolve) => { resolveToday = resolve; }));
+  const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>;
+  const { result } = renderHook(() => useSetTaskCompleted(), { wrapper });
+  let old!: Promise<unknown>;
+  let current!: Promise<void>;
+  await act(async () => {
+    old = result.current.mutateAsync({ id: "parent", occurrenceDate: "2026-09-29", completed: true }).catch((error: unknown) => error);
+    current = result.current.mutateAsync({ id: "parent", occurrenceDate: "2026-09-30", completed: true });
+  });
+  await waitFor(() => expect(client.getQueryData<unknown[]>(completionsKey)).toHaveLength(2));
+  await act(async () => { rejectOld(new Error("Save failed")); await old; });
+  expect(client.getQueryData(completionsKey)).toEqual([expect.objectContaining({ taskId: "parent", occurrenceDate: "2026-09-30" })]);
+  expect(client.getQueryData<ApiTaskOccurrence[]>(todayKey)?.[0]?.completed).toBe(true);
+  expect(invalidate).not.toHaveBeenCalled();
+  await act(async () => { resolveToday(); await current; });
   expect(invalidate).toHaveBeenCalledExactlyOnceWith({ queryKey: ["tasks"] });
   client.clear();
 });

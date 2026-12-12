@@ -678,3 +678,23 @@ msgstr "请选择提醒截止日期，或关闭此选项。"
 #. js-lingui-explicit-id
 msgid "tasks.cutoffBeforeStart"
 msgstr "提醒截止日期不能早于提醒起始日期。"
+
+#. js-lingui-explicit-id
+msgid "tasks.previousIncomplete"
+msgstr "此前未完成"
+
+#. js-lingui-explicit-id
+msgid "tasks.completedWithTitle"
+msgstr "已完成「{title}」"
+
+#. js-lingui-explicit-id
+msgid "tasks.undoCompletion"
+msgstr "撤销"
+
+#. js-lingui-explicit-id
+msgid "tasks.restoreTodo"
+msgstr "恢复待办"
+
+#. js-lingui-explicit-id
+msgid "tasks.restored"
+msgstr "已恢复为未完成待办"

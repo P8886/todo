@@ -678,3 +678,23 @@ msgstr "Choose a reminder cutoff date or turn this option off."
 #. js-lingui-explicit-id
 msgid "tasks.cutoffBeforeStart"
 msgstr "The reminder cutoff date cannot be before the reminder start date."
+
+#. js-lingui-explicit-id
+msgid "tasks.previousIncomplete"
+msgstr "Previously incomplete"
+
+#. js-lingui-explicit-id
+msgid "tasks.completedWithTitle"
+msgstr "Completed “{title}”"
+
+#. js-lingui-explicit-id
+msgid "tasks.undoCompletion"
+msgstr "Undo"
+
+#. js-lingui-explicit-id
+msgid "tasks.restoreTodo"
+msgstr "Restore to to-dos"
+
+#. js-lingui-explicit-id
+msgid "tasks.restored"
+msgstr "Restored as an incomplete to-do"

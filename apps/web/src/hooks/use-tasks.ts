@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { ApiTaskOccurrence, ApiTaskSubtaskCompletion, TaskCreateBody } from "@renewlet/shared/schemas/tasks";
+import type { ApiTask, ApiTaskCompletion, ApiTaskOccurrence, ApiTaskSubtaskCompletion, TaskCreateBody } from "@renewlet/shared/schemas/tasks";
 import { taskService } from "@/services/task-service";
 
 const taskQueryKeys = {
@@ -100,6 +100,7 @@ export function useDeleteTask() {
 export function useSetTaskCompleted() {
   const queryClient = useQueryClient();
   return useMutation({
+    mutationKey: taskQueryKeys.completions,
     mutationFn: async ({ id, occurrenceDate, completed }: { id: string; occurrenceDate: string; completed: boolean }) => {
       if (completed) {
         await taskService.complete(id, occurrenceDate);
@@ -108,17 +109,43 @@ export function useSetTaskCompleted() {
       }
     },
     onMutate: async ({ id, occurrenceDate, completed }) => {
-      await queryClient.cancelQueries({ queryKey: taskQueryKeys.today });
-      const previous = queryClient.getQueryData<ApiTaskOccurrence[]>(taskQueryKeys.today);
+      await Promise.all([
+        queryClient.cancelQueries({ queryKey: taskQueryKeys.today }),
+        queryClient.cancelQueries({ queryKey: taskQueryKeys.completions }),
+      ]);
+      const matchesToday = (task: ApiTaskOccurrence) => task.id === id && task.occurrenceDate === occurrenceDate;
+      const matchesCompletion = (item: ApiTaskCompletion) => item.taskId === id && item.occurrenceDate === occurrenceDate;
+      const previousToday = queryClient.getQueryData<ApiTaskOccurrence[]>(taskQueryKeys.today)?.find(matchesToday);
+      const previousCompletion = queryClient.getQueryData<ApiTaskCompletion[]>(taskQueryKeys.completions)?.find(matchesCompletion);
+      const task = queryClient.getQueryData<ApiTask[]>(taskQueryKeys.list)?.find((item) => item.id === id);
+      const timestamp = new Date().toISOString();
       queryClient.setQueryData<ApiTaskOccurrence[]>(taskQueryKeys.today, (current = []) => current.map((task) =>
-        task.id === id && task.occurrenceDate === occurrenceDate
-          ? { ...task, completed, completedAt: completed ? new Date().toISOString() : null }
+        matchesToday(task)
+          ? { ...task, completed, completedAt: completed ? timestamp : null }
           : task));
-      return { previous };
+      queryClient.setQueryData<ApiTaskCompletion[]>(taskQueryKeys.completions, (current = []) => {
+        const remaining = current.filter((item) => !matchesCompletion(item));
+        if (!completed) return remaining;
+        if (!task) return current;
+        return [...remaining, {
+          id: crypto.randomUUID(), taskId: id, title: task.title, occurrenceDate, completedAt: timestamp, createdAt: timestamp,
+        }];
+      });
+      return { previousToday, previousCompletion, matchesToday, matchesCompletion };
     },
     onError: (_error, _variables, context) => {
-      if (context?.previous) queryClient.setQueryData(taskQueryKeys.today, context.previous);
+      if (!context) return;
+      queryClient.setQueryData<ApiTaskOccurrence[]>(taskQueryKeys.today, (current = []) => current.map((task) =>
+        context.matchesToday(task) && context.previousToday ? context.previousToday : task));
+      queryClient.setQueryData<ApiTaskCompletion[]>(taskQueryKeys.completions, (current = []) => {
+        const remaining = current.filter((item) => !context.matchesCompletion(item));
+        return context.previousCompletion ? [...remaining, context.previousCompletion] : remaining;
+      });
     },
-    onSettled: () => invalidateTasks(queryClient),
+    onSettled: () => {
+      if (queryClient.isMutating({ mutationKey: taskQueryKeys.completions }) === 1) {
+        invalidateTasks(queryClient);
+      }
+    },
   });
 }

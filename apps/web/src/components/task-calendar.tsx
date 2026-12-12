@@ -334,9 +334,9 @@ export function TaskCalendar({ currentMonth, onCurrentMonthChange }: { currentMo
 
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3 sm:mb-2 sm:shrink-0">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-muted-foreground sm:gap-x-4 sm:text-xs">
-            <span className="inline-flex items-center gap-1.5"><span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-task-pending" />{t("calendar.pendingTasks")}</span>
-            <span className="inline-flex items-center gap-1.5"><span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-task-overdue" />{t("tasks.scheduledTimePassed")}</span>
-            <span className="inline-flex items-center gap-1.5"><span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-muted-foreground" />{t("calendar.completedTasks")}</span>
+            <span className="inline-flex items-center gap-1.5"><span aria-hidden="true" className="h-2.5 w-2.5 shrink-0 rounded-full task-calendar-pending task-calendar-legend-pending bg-task-pending" />{t("calendar.pendingTasks")}</span>
+            <span className="inline-flex items-center gap-1.5"><span aria-hidden="true" className="h-2.5 w-2.5 shrink-0 rounded-full task-calendar-overdue task-calendar-legend-overdue bg-task-overdue" />{t("tasks.scheduledTimePassed")}</span>
+            <span className="inline-flex items-center gap-1.5"><span aria-hidden="true" className="h-2.5 w-2.5 shrink-0 rounded-full task-calendar-completed task-calendar-legend-completed bg-muted-foreground" />{t("calendar.completedTasks")}</span>
           </div>
           <div className="flex items-center gap-2">
             <Label htmlFor="calendar-show-completed" className="text-[11px] font-normal text-muted-foreground sm:text-xs">{t("calendar.showCompleted")}</Label>
@@ -438,9 +438,9 @@ export function TaskCalendar({ currentMonth, onCurrentMonthChange }: { currentMo
                                 onClick={() => handleEditTask(task)}
                                 className={cn(
                                   "flex w-full min-w-0 cursor-pointer items-center gap-1 rounded border border-l-2 px-1.5 py-0.5 text-left text-[13px] leading-4 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                                  task.completed && "border-border border-l-muted-foreground/60 bg-secondary/40 text-muted-foreground",
-                                  overdue && "border-task-overdue/45 border-l-task-overdue/45 task-overdue-surface text-task-overdue-foreground",
-                                  !task.completed && !overdue && "border-task-pending-border border-l-task-pending bg-task-pending-background text-task-pending-foreground",
+                                  task.completed && "task-calendar-completed border-border border-l-muted-foreground/60 bg-secondary/40 text-muted-foreground",
+                                  overdue && "task-calendar-overdue border-task-overdue/45 border-l-task-overdue/45 task-overdue-surface text-task-overdue-foreground",
+                                  !task.completed && !overdue && "task-calendar-pending border-task-pending-border border-l-task-pending bg-task-pending-background text-task-pending-foreground",
                                   !overdue && "hover:brightness-110",
                                   !isCurrentMonth && !overdue && "opacity-65",
                                 )}

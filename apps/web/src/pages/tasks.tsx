@@ -34,6 +34,7 @@ const TASK_PERIOD_VIEWS = [
   { value: "year", label: "tasks.thisYear" },
 ] as const;
 const TASK_TIME_RANGES = [
+  { value: "past", label: "tasks.previousIncomplete" },
   { value: "today", label: "tasks.today" },
   ...TASK_PERIOD_VIEWS,
   { value: "all", label: "tasks.all" },
@@ -57,10 +58,12 @@ function taskPeriodDateRange(period: TaskPeriodView, today: string): { start: st
   return { start: start.toString(), end: start.add({ years: 1 }).subtract({ days: 1 }).toString() };
 }
 
-function taskCompletionIsInTimeRange(completion: ApiTaskCompletion, timeRange: TaskTimeRange, today: string): boolean {
+function taskCompletionIsInTimeRange(completion: ApiTaskCompletion, timeRange: TaskTimeRange, today: string, timezone: string): boolean {
   if (timeRange === "all") return true;
+  if (timeRange === "past") return false;
   const range = timeRange === "today" ? { start: today, end: today } : taskPeriodDateRange(timeRange, today);
-  return completion.occurrenceDate >= range.start && completion.occurrenceDate <= range.end;
+  const completedDate = taskLocalDate(new Date(completion.completedAt), timezone);
+  return completedDate >= range.start && completedDate <= range.end;
 }
 
 function matchesTaskSearch(title: string, notes: string | undefined, searchQuery: string): boolean {
@@ -91,10 +94,10 @@ function groupTaskCompletions(completions: ApiTaskCompletion[]): ApiTaskCompleti
 function taskOccurrencesForPeriod(
   tasks: ApiTask[],
   completions: ApiTaskCompletion[],
-  period: TaskPeriodView,
+  period: TaskPeriodView | "past",
   today: string,
 ): ApiTaskOccurrence[] {
-  const { start, end } = taskPeriodDateRange(period, today);
+  const range = period === "past" ? null : taskPeriodDateRange(period, today);
   const completionsByOccurrence = new Map(completions.map((completion) => [
     `${completion.taskId}:${completion.occurrenceDate}`,
     completion,
@@ -102,6 +105,15 @@ function taskOccurrencesForPeriod(
   const occurrences: ApiTaskOccurrence[] = [];
   for (const task of tasks) {
     if (!task.enabled) continue;
+    let start: string;
+    let end: string;
+    if (range) {
+      start = range.start;
+      end = range.end;
+    } else {
+      start = task.startDate;
+      end = Temporal.PlainDate.from(taskLocalDate(new Date(), task.timezone)).subtract({ days: 1 }).toString();
+    }
     let occurrenceDate = nextTaskOccurrenceDate(task, start);
     while (occurrenceDate && occurrenceDate <= end) {
       const completion = completionsByOccurrence.get(`${task.id}:${occurrenceDate}`);
@@ -122,7 +134,8 @@ function taskOccurrencesForPeriod(
 export default function TasksPage() {
   const { t, formatDateOnly } = useI18n();
   const settingsQuery = useSettings();
-  const today = useZonedToday(settingsQuery.data?.timezone ?? DEFAULT_SETTINGS.timezone);
+  const timezone = settingsQuery.data?.timezone ?? DEFAULT_SETTINGS.timezone;
+  const today = useZonedToday(timezone);
   const tasksQuery = useTasks();
   const todayQuery = useTodayTasks();
   const completionsQuery = useTaskCompletions();
@@ -134,13 +147,22 @@ export default function TasksPage() {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingTask, setEditingTask] = useState<ApiTask | ApiTaskOccurrence | null>(null);
   const [activeView, setActiveView] = useState<TaskListView>("todo");
-  const [timeRange, setTimeRange] = useState<TaskTimeRange>("today");
+  const [selectedTimeRange, setTimeRange] = useState<TaskTimeRange | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [now, setNow] = useState(() => Date.now());
+  const [updatingOccurrences, setUpdatingOccurrences] = useState<Set<string>>(new Set());
   const normalizedSearchQuery = searchQuery.trim().toLowerCase();
   const todayTasks = todayQuery.data ?? EMPTY_TODAY_TASKS;
   const todayOccurrencesByTaskId = useMemo(() => new Map(todayTasks.map((task) => [task.id, task])), [todayTasks]);
   const incomplete = useMemo(() => todayTasks.filter((task) => !task.completed), [todayTasks]);
+  const previousTasks = useMemo(() => {
+    if (tasksQuery.data === undefined || completionsQuery.data === undefined) return EMPTY_TODAY_TASKS;
+    return taskOccurrencesForPeriod(tasksQuery.data, completionsQuery.data, "past", today);
+  }, [tasksQuery.data, completionsQuery.data, today]);
+  const previousIncomplete = useMemo(() => previousTasks.filter((task) => !task.completed), [previousTasks]);
+  const historyReady = tasksQuery.isSuccess && completionsQuery.isSuccess;
+  let timeRange = selectedTimeRange ?? (previousIncomplete.length > 0 ? "past" : "today");
+  if (historyReady && timeRange === "past" && previousIncomplete.length === 0) timeRange = "today";
   const periodView = activeView === "todo" ? TASK_PERIOD_VIEWS.find(({ value }) => value === timeRange)?.value : undefined;
   const periodTasks = useMemo(() => periodView
     ? taskOccurrencesForPeriod(tasksQuery.data ?? [], completionsQuery.data ?? [], periodView, today)
@@ -156,11 +178,15 @@ export default function TasksPage() {
     return dates;
   }, [completionsQuery.data]);
   const visibleTaskDefinitions = (tasksQuery.data ?? []).filter((task) => matchesTaskSearch(task.title, task.notes, normalizedSearchQuery));
-  const todoOccurrences = (timeRange === "today" ? incomplete : periodIncomplete)
+  let selectedOccurrences = periodIncomplete;
+  if (timeRange === "today") selectedOccurrences = incomplete;
+  if (timeRange === "past") selectedOccurrences = previousIncomplete;
+  const todoOccurrences = selectedOccurrences
     .filter((task) => matchesTaskSearch(task.title, task.notes, normalizedSearchQuery));
   const visibleCompletions = (completionsQuery.data ?? []).filter((completion) =>
-    taskCompletionIsInTimeRange(completion, timeRange, today)
-      && matchesTaskSearch(completion.title, tasksById.get(completion.taskId)?.notes, normalizedSearchQuery));
+    taskCompletionIsInTimeRange(completion, timeRange, today, timezone)
+      && matchesTaskSearch(completion.title, tasksById.get(completion.taskId)?.notes, normalizedSearchQuery))
+    .sort((left, right) => right.completedAt.localeCompare(left.completedAt));
   const groupedTodoOccurrences = groupTaskOccurrences(todoOccurrences);
   const groupedCompletions = groupTaskCompletions(visibleCompletions);
   const todoEmptyText = normalizedSearchQuery
@@ -183,6 +209,13 @@ export default function TasksPage() {
       ? tasksQuery.isPending
       : tasksQuery.isPending || completionsQuery.isPending;
   const completedLoading = completionsQuery.isPending || tasksQuery.isPending;
+
+  useEffect(() => {
+    if (!historyReady) return;
+    if (selectedTimeRange === null || selectedTimeRange === "past" && previousIncomplete.length === 0) {
+      setTimeRange(previousIncomplete.length > 0 ? "past" : "today");
+    }
+  }, [historyReady, selectedTimeRange, previousIncomplete.length]);
 
   useEffect(() => {
     if (activeView !== "todo" || !periodView) return;
@@ -226,23 +259,46 @@ export default function TasksPage() {
     }
   };
 
-  const toggleCompleted = async (id: string, occurrenceDate: string, next: boolean) => {
+  const restoreCompleted = async (id: string, occurrenceDate: string) => {
+    const key = id + ":" + occurrenceDate;
+    setUpdatingOccurrences((current) => new Set(current).add(key));
     try {
-      await setCompleted.mutateAsync({ id, occurrenceDate, completed: next });
+      await setCompleted.mutateAsync({ id, occurrenceDate, completed: false });
+      toast.success(t("tasks.restored"));
     } catch {
       toast.error(t("tasks.completionFailed"));
+    } finally {
+      setUpdatingOccurrences((current) => { const next = new Set(current); next.delete(key); return next; });
+    }
+  };
+
+  const toggleCompleted = async (task: ApiTaskOccurrence, next: boolean) => {
+    if (!next) { await restoreCompleted(task.id, task.occurrenceDate); return; }
+    const key = task.id + ":" + task.occurrenceDate;
+    setUpdatingOccurrences((current) => new Set(current).add(key));
+    try {
+      await setCompleted.mutateAsync({ id: task.id, occurrenceDate: task.occurrenceDate, completed: true });
+      toast.success(t("tasks.completedWithTitle", { title: task.title }), {
+        duration: 3000,
+        action: { label: t("tasks.undoCompletion"), onClick: () => void restoreCompleted(task.id, task.occurrenceDate) },
+      });
+    } catch {
+      toast.error(t("tasks.completionFailed"));
+    } finally {
+      setUpdatingOccurrences((current) => { const next = new Set(current); next.delete(key); return next; });
     }
   };
 
   const renderOccurrence = (task: ApiTaskOccurrence) => {
+    const key = task.id + ":" + task.occurrenceDate;
     const canCompleteInList = task.occurrenceDate <= taskLocalDate(new Date(), task.timezone);
     return (
       <TaskListCard
         key={`${task.id}:${task.occurrenceDate}`}
         task={task}
         occurrence={task}
-        busy={canCompleteInList && setCompleted.isPending && setCompleted.variables?.id === task.id && setCompleted.variables?.occurrenceDate === task.occurrenceDate}
-        {...(canCompleteInList ? { onCompletedChange: (next: boolean) => void toggleCompleted(task.id, task.occurrenceDate, next) } : {})}
+        busy={updatingOccurrences.has(key)}
+        {...(canCompleteInList ? { onCompletedChange: (next: boolean) => void toggleCompleted(task, next) } : {})}
         onEdit={() => openEdit(task)}
       />
     );
@@ -252,10 +308,17 @@ export default function TasksPage() {
     const task = tasksById.get(completion.taskId);
     return (
       <article key={completion.id} className="rounded-xl border border-border bg-card p-4 shadow-card">
-        <h3 className="font-medium text-foreground">{completion.title}</h3>
-        <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">
-          <span>{formatDateOnly(completion.occurrenceDate)}</span>
-          <span>{t("tasks.completedAt", { time: new Date(completion.completedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) })}</span>
+        <div className="flex items-start gap-3">
+          <div className="min-w-0 flex-1">
+            <h3 className="font-medium text-muted-foreground line-through">{completion.title}</h3>
+            <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">
+              <span>{formatDateOnly(completion.occurrenceDate)}</span>
+              <span>{t("tasks.completedAt", { time: new Date(completion.completedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) })}</span>
+            </div>
+          </div>
+          <Button type="button" variant="ghost" size="sm" className="shrink-0 text-primary" disabled={updatingOccurrences.has(completion.taskId + ":" + completion.occurrenceDate)} onClick={() => void restoreCompleted(completion.taskId, completion.occurrenceDate)}>
+            {t("tasks.restoreTodo")}
+          </Button>
         </div>
         {task && task.subtasks.length > 0 ? (
           <TaskSubtaskChecklist task={task} occurrenceDate={completion.occurrenceDate} disabled />
@@ -287,7 +350,7 @@ export default function TasksPage() {
                 <Button type="button" size="sm" variant={activeView === "todo" ? "default" : "ghost"} aria-pressed={activeView === "todo"} onClick={() => setActiveView("todo")}>
                   {t("tasks.viewTodos")}
                 </Button>
-                <Button type="button" size="sm" variant={activeView === "completed" ? "default" : "ghost"} aria-pressed={activeView === "completed"} onClick={() => setActiveView("completed")}>
+                <Button type="button" size="sm" variant={activeView === "completed" ? "default" : "ghost"} aria-pressed={activeView === "completed"} onClick={() => { setActiveView("completed"); setTimeRange(timeRange === "past" ? "today" : timeRange); }}>
                   {t("tasks.viewCompletionHistory")}
                 </Button>
               </div>
@@ -295,9 +358,10 @@ export default function TasksPage() {
             <div className="grid gap-2 sm:justify-self-end">
               <span className="text-sm font-medium text-muted-foreground">{t("tasks.timeRange")}</span>
               <div role="group" aria-label={t("tasks.timeRange")} className="flex w-fit max-w-full flex-wrap gap-1 rounded-lg bg-muted p-1">
-                {TASK_TIME_RANGES.map(({ value, label }) => (
+                {TASK_TIME_RANGES.filter(({ value }) => value !== "past" || activeView === "todo" && previousIncomplete.length > 0).map(({ value, label }) => (
                   <Button key={value} type="button" size="sm" variant={timeRange === value ? "default" : "ghost"} aria-pressed={timeRange === value} onClick={() => setTimeRange(value)}>
                     {t(label)}
+                    {value === "past" ? <span className={cn("rounded px-1.5 py-0.5 text-xs", timeRange === "past" ? "bg-primary-foreground/15" : "bg-task-pending/15 text-task-pending-foreground")}>{previousIncomplete.length}</span> : null}
                   </Button>
                 ))}
               </div>
@@ -337,7 +401,7 @@ export default function TasksPage() {
             {activeView === "todo" && timeRange !== "all" ? (
               <div>
                 {todoLoading ? <TaskLoading /> : (
-                  <TaskSection title={t("tasks.incompleteCount", { count: groupedTodoOccurrences.length })} icon={<Circle className="h-5 w-5" />} empty={todoEmptyText}>
+                  <TaskSection title={t("tasks.incompleteCount", { count: todoOccurrences.length })} icon={<Circle className="h-5 w-5" />} empty={todoEmptyText}>
                     {groupedTodoOccurrences.map((group) => {
                       const first = group[0];
                       if (!first) return null;
