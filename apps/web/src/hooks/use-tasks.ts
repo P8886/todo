@@ -9,6 +9,8 @@ const taskQueryKeys = {
   completions: ["tasks", "completions"] as const,
   subtaskCompletions: ["tasks", "subtask-completions"] as const,
 };
+const taskCompletionMutationKey = ["tasks", "completion-write"] as const;
+const queuedCompletionRefreshes = new WeakSet<ReturnType<typeof useQueryClient>>();
 
 export function useTasks() {
   return useQuery({ queryKey: taskQueryKeys.list, queryFn: ({ signal }) => taskService.list(signal) });
@@ -37,7 +39,7 @@ export function useTaskSubtaskCompletions() {
 export function useSetTaskSubtaskCompleted() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationKey: taskQueryKeys.subtaskCompletions,
+    mutationKey: taskCompletionMutationKey,
     mutationFn: ({ id, subtaskId, occurrenceDate, completed }: { id: string; subtaskId: string; occurrenceDate: string; completed: boolean }) =>
       taskService.setSubtaskCompleted(id, subtaskId, occurrenceDate, completed),
     onMutate: async ({ id, subtaskId, occurrenceDate, completed }) => {
@@ -61,12 +63,21 @@ export function useSetTaskSubtaskCompleted() {
         return context.previous ? [...remaining, context.previous] : remaining;
       });
     },
-    onSettled: () => {
-      if (queryClient.isMutating({ mutationKey: taskQueryKeys.subtaskCompletions }) === 1) {
-        invalidateTasks(queryClient);
-      }
-    },
+    onSettled: () => invalidateTaskCompletions(queryClient),
   });
+}
+
+function invalidateTaskCompletions(queryClient: ReturnType<typeof useQueryClient>): void {
+  if (queuedCompletionRefreshes.has(queryClient)) return;
+  queuedCompletionRefreshes.add(queryClient);
+  // 等待 mutation 退出 pending，再统一同步同批父任务与子任务的完成状态。
+  setTimeout(() => {
+    queuedCompletionRefreshes.delete(queryClient);
+    if (queryClient.isMutating({ mutationKey: taskCompletionMutationKey }) > 0) return;
+    void queryClient.invalidateQueries({ queryKey: taskQueryKeys.today });
+    void queryClient.invalidateQueries({ queryKey: taskQueryKeys.completions });
+    void queryClient.invalidateQueries({ queryKey: taskQueryKeys.subtaskCompletions });
+  }, 0);
 }
 
 function invalidateTasks(queryClient: ReturnType<typeof useQueryClient>): void {
@@ -100,7 +111,7 @@ export function useDeleteTask() {
 export function useSetTaskCompleted() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationKey: taskQueryKeys.completions,
+    mutationKey: taskCompletionMutationKey,
     mutationFn: async ({ id, occurrenceDate, completed }: { id: string; occurrenceDate: string; completed: boolean }) => {
       if (completed) {
         await taskService.complete(id, occurrenceDate);
@@ -142,10 +153,6 @@ export function useSetTaskCompleted() {
         return context.previousCompletion ? [...remaining, context.previousCompletion] : remaining;
       });
     },
-    onSettled: () => {
-      if (queryClient.isMutating({ mutationKey: taskQueryKeys.completions }) === 1) {
-        invalidateTasks(queryClient);
-      }
-    },
+    onSettled: () => invalidateTaskCompletions(queryClient),
   });
 }

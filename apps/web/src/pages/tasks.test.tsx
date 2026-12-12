@@ -195,3 +195,26 @@ it("keeps all as task management with one card per task and includes completed t
   expect(screen.getAllByRole("button", { name: "编辑" })).toHaveLength(3);
   expect(screen.getAllByRole("button", { name: "删除" })).toHaveLength(3);
 });
+
+it.each(["待办", "完成记录"])("renders occurrence details in batches in the %s view", async (view) => {
+  const repeated = task("每日重复事项", "2026-09-25", { recurrenceType: "daily" });
+  tasks = [repeated];
+  if (view === "完成记录") {
+    completions = Array.from({ length: 34 }, (_, index) =>
+      completion(repeated, new Date(Date.UTC(2026, 8, 25 + index)).toISOString().slice(0, 10)));
+  }
+  renderTasks();
+  await screen.findByRole("button", { name: "添加待办" });
+  if (view === "完成记录") fireEvent.click(screen.getByRole("button", { name: view }));
+  const summaryTitle = await screen.findByText(repeated.title);
+  const group = summaryTitle.closest("details");
+  if (!group) throw new Error("Missing occurrence group");
+  expect(group.querySelectorAll("article")).toHaveLength(0);
+  fireEvent.click(summaryTitle);
+  await waitFor(() => expect(group.querySelectorAll("article")).toHaveLength(30));
+  fireEvent.click(within(group).getByRole("button", { name: "加载更多" }));
+  expect(group.querySelectorAll("article")).toHaveLength(34);
+  expect(within(group).queryByRole("button", { name: "加载更多" })).not.toBeInTheDocument();
+  fireEvent.click(summaryTitle);
+  await waitFor(() => expect(group.querySelectorAll("article")).toHaveLength(0));
+});

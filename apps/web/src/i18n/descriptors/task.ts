@@ -153,4 +153,5 @@ export const messages = [
   msg({ id: "tasks.cutoffPlaceholder", message: "请选择截止日期" }),
   msg({ id: "tasks.cutoffDateRequired", message: "请选择提醒截止日期，或关闭此选项。" }),
   msg({ id: "tasks.cutoffBeforeStart", message: "提醒截止日期不能早于提醒起始日期。" }),
+  msg({ id: "tasks.loadMore", message: "加载更多" }),
 ];

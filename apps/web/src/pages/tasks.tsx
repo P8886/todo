@@ -28,6 +28,7 @@ import { DEFAULT_SETTINGS } from "@/types/subscription";
 import { cn } from "@/lib/utils";
 
 const EMPTY_TODAY_TASKS: ApiTaskOccurrence[] = [];
+const TASK_OCCURRENCE_PAGE_SIZE = 30;
 const TASK_PERIOD_VIEWS = [
   { value: "week", label: "tasks.thisWeek" },
   { value: "month", label: "tasks.thisMonth" },
@@ -307,10 +308,10 @@ export default function TasksPage() {
   const renderCompletion = (completion: ApiTaskCompletion) => {
     const task = tasksById.get(completion.taskId);
     return (
-      <article key={completion.id} className="rounded-xl border border-border bg-card p-4 shadow-card">
+      <article key={completion.id} className="min-w-0 rounded-xl border border-border bg-card p-4 shadow-card">
         <div className="flex items-start gap-3">
           <div className="min-w-0 flex-1">
-            <h3 className="font-medium text-muted-foreground line-through">{completion.title}</h3>
+            <h3 className="wrap-anywhere font-medium text-muted-foreground line-through">{completion.title}</h3>
             <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">
               <span>{formatDateOnly(completion.occurrenceDate)}</span>
               <span>{t("tasks.completedAt", { time: new Date(completion.completedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) })}</span>
@@ -413,9 +414,9 @@ export default function TasksPage() {
                           title={first.title}
                           summary={`${first.reminderTime} · ${t("tasks.incompleteCount", { count: group.length })}`}
                           overdue={overdue}
-                        >
-                          {group.map(renderOccurrence)}
-                        </TaskOccurrenceGroup>
+                          count={group.length}
+                          renderItems={(limit) => group.slice(0, limit).map(renderOccurrence)}
+                        />
                       );
                     })}
                   </TaskSection>
@@ -431,9 +432,13 @@ export default function TasksPage() {
                   if (!first) return null;
                   if (group.length === 1) return renderCompletion(first);
                   return (
-                    <TaskOccurrenceGroup key={first.taskId} title={first.title} summary={t("tasks.completedCount", { count: group.length })}>
-                      {group.map(renderCompletion)}
-                    </TaskOccurrenceGroup>
+                    <TaskOccurrenceGroup
+                      key={first.taskId}
+                      title={first.title}
+                      summary={t("tasks.completedCount", { count: group.length })}
+                      count={group.length}
+                      renderItems={(limit) => group.slice(0, limit).map(renderCompletion)}
+                    />
                   );
                 })}
                 {!completedLoading && visibleCompletions.length === 0 ? <EmptyState text={completionEmptyText} /> : null}
@@ -455,21 +460,43 @@ export default function TasksPage() {
   );
 }
 
-function TaskOccurrenceGroup({ title, summary, overdue = false, children }: { title: string; summary: string; overdue?: boolean; children: ReactNode }) {
+function TaskOccurrenceGroup({ title, summary, overdue = false, count, renderItems }: {
+  title: string;
+  summary: string;
+  overdue?: boolean;
+  count: number;
+  renderItems: (limit: number) => ReactNode;
+}) {
   const { t } = useI18n();
+  const [visibleCount, setVisibleCount] = useState(0);
   return (
-    <details className={cn("group rounded-xl border border-border bg-card shadow-card", overdue && "border-task-overdue/45 task-overdue-surface")}>
+    <details
+      className={cn("group min-w-0 rounded-xl border border-border bg-card shadow-card", overdue && "border-task-overdue/45 task-overdue-surface")}
+      onToggle={(event) => {
+        if (event.target !== event.currentTarget) return;
+        setVisibleCount(event.currentTarget.open ? TASK_OCCURRENCE_PAGE_SIZE : 0);
+      }}
+    >
       <summary className="flex cursor-pointer list-none items-center gap-3 p-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
         <ChevronDown aria-hidden="true" className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180" />
         <span className="min-w-0 flex-1">
           <span className="flex flex-wrap items-center gap-2">
-            <span className="font-medium text-foreground">{title}</span>
+            <span className="wrap-anywhere font-medium text-foreground">{title}</span>
             {overdue ? <span className="rounded-full border border-task-overdue/45 bg-task-overdue/10 px-2 py-0.5 text-xs font-medium text-task-overdue-foreground">{t("tasks.scheduledTimePassed")}</span> : null}
           </span>
           <span className="mt-1 block text-sm text-muted-foreground">{summary}</span>
         </span>
       </summary>
-      <div className="grid gap-2 border-t border-border p-3">{children}</div>
+      {visibleCount > 0 ? (
+        <div className="grid gap-2 border-t border-border p-3">
+          {renderItems(visibleCount)}
+          {visibleCount < count ? (
+            <Button type="button" variant="outline" onClick={() => setVisibleCount((current) => current + TASK_OCCURRENCE_PAGE_SIZE)}>
+              {t("tasks.loadMore")}
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
     </details>
   );
 }

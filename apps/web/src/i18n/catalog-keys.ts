@@ -2300,6 +2300,7 @@ export const MESSAGE_KEYS = [
   "tasks.formDescription",
   "tasks.incomplete",
   "tasks.incompleteCount",
+  "tasks.loadMore",
   "tasks.lunar",
   "tasks.lunarBack",
   "tasks.lunarDay",

@@ -698,3 +698,7 @@ msgstr "Restore to to-dos"
 #. js-lingui-explicit-id
 msgid "tasks.restored"
 msgstr "Restored as an incomplete to-do"
+
+#. js-lingui-explicit-id
+msgid "tasks.loadMore"
+msgstr "Load more"

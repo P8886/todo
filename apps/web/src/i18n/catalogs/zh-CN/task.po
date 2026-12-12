@@ -698,3 +698,7 @@ msgstr "恢复待办"
 #. js-lingui-explicit-id
 msgid "tasks.restored"
 msgstr "已恢复为未完成待办"
+
+#. js-lingui-explicit-id
+msgid "tasks.loadMore"
+msgstr "加载更多"

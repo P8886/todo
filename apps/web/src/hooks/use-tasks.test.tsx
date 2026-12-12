@@ -25,7 +25,10 @@ it.each(["2026-09-26T15:59:59.900Z", "2026-09-26T18:14:59.900Z"])(
   },
 );
 
+const todayKey = ["tasks", "today"];
+const completionsKey = ["tasks", "completions"];
 const subtaskKey = ["tasks", "subtask-completions"];
+const completionInvalidations = [todayKey, completionsKey, subtaskKey].map((queryKey) => [{ queryKey }]);
 const completion = {
   id: "done-a", taskId: "parent", subtaskId: "a", occurrenceDate: "2026-09-30",
   completedAt: "2026-09-30T00:00:00Z", createdAt: "2026-09-30T00:00:00Z",
@@ -51,7 +54,7 @@ it.each([true, false])("updates subtask completion immediately and restores it o
   expect(invalidate).not.toHaveBeenCalled();
   await act(async () => { rejectSave(new Error("Save failed")); await pending; });
   expect(client.getQueryData(subtaskKey)).toEqual(initial);
-  expect(invalidate).toHaveBeenCalledExactlyOnceWith({ queryKey: ["tasks"] });
+  await waitFor(() => expect(invalidate.mock.calls).toEqual(completionInvalidations));
   client.clear();
 });
 
@@ -65,8 +68,6 @@ const taskCompletion: ApiTaskCompletion = {
   id: "done-parent", taskId: "parent", title: "Parent", occurrenceDate: "2026-09-30",
   completedAt: "2026-09-30T00:00:00Z", createdAt: "2026-09-30T00:00:00Z",
 };
-const todayKey = ["tasks", "today"];
-const completionsKey = ["tasks", "completions"];
 
 it.each([true, false])("updates both task views immediately and rolls back a failed save (completed=%s)", async (completed) => {
   const client = new QueryClient({ defaultOptions: { mutations: { retry: false } } });
@@ -97,7 +98,7 @@ it.each([true, false])("updates both task views immediately and rolls back a fai
   await act(async () => { rejectSave(new Error("Save failed")); await pending; });
   expect(client.getQueryData(todayKey)).toEqual([occurrence]);
   expect(client.getQueryData(completionsKey)).toEqual(initial);
-  expect(invalidate).toHaveBeenCalledExactlyOnceWith({ queryKey: ["tasks"] });
+  await waitFor(() => expect(invalidate.mock.calls).toEqual(completionInvalidations));
   client.clear();
 });
 
@@ -126,7 +127,7 @@ it("preserves another occurrence when a historical completion fails", async () =
   expect(client.getQueryData<ApiTaskOccurrence[]>(todayKey)?.[0]?.completed).toBe(true);
   expect(invalidate).not.toHaveBeenCalled();
   await act(async () => { resolveToday(); await current; });
-  expect(invalidate).toHaveBeenCalledExactlyOnceWith({ queryKey: ["tasks"] });
+  await waitFor(() => expect(invalidate.mock.calls).toEqual(completionInvalidations));
   client.clear();
 });
 
@@ -152,6 +153,31 @@ it("preserves another pending subtask when one save fails and refetches after th
   expect(client.getQueryData(subtaskKey)).toEqual([expect.objectContaining({ taskId: "other-parent", subtaskId: "b" })]);
   expect(invalidate).not.toHaveBeenCalled();
   await act(async () => { resolveSecond(); await second; });
-  expect(invalidate).toHaveBeenCalledExactlyOnceWith({ queryKey: ["tasks"] });
+  await waitFor(() => expect(invalidate.mock.calls).toEqual(completionInvalidations));
+  client.clear();
+});
+
+it("refreshes completion queries once when a parent and a subtask save settle together", async () => {
+  const client = new QueryClient();
+  client.setQueryData(["tasks", "list"], [parentTask]);
+  const invalidate = vi.spyOn(client, "invalidateQueries");
+  let finish!: () => void;
+  const saved = new Promise<void>((resolve) => { finish = resolve; });
+  mocks.complete.mockReturnValueOnce(saved.then(() => taskCompletion));
+  mocks.setSubtaskCompleted.mockReturnValueOnce(saved);
+  const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>;
+  const { result } = renderHook(() => ({
+    parent: useSetTaskCompleted(),
+    subtask: useSetTaskSubtaskCompleted(),
+  }), { wrapper });
+  let parent!: Promise<void>;
+  let subtask!: Promise<void>;
+  await act(async () => {
+    parent = result.current.parent.mutateAsync({ id: "parent", occurrenceDate: "2026-09-30", completed: true });
+    subtask = result.current.subtask.mutateAsync({ id: "other-parent", subtaskId: "a", occurrenceDate: "2026-09-30", completed: true });
+  });
+  expect(invalidate).not.toHaveBeenCalled();
+  await act(async () => { finish(); await Promise.all([parent, subtask]); });
+  await waitFor(() => expect(invalidate.mock.calls).toEqual(completionInvalidations));
   client.clear();
 });
